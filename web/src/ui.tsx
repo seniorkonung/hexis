@@ -1,12 +1,17 @@
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject, type TextareaHTMLAttributes } from 'react'
 import type { Entry, LessonText } from './db'
 
 // Нижняя панель на подложке; нажатие на подложку закрывает её. Вложенную панель рисуют рядом, а не внутри:
 // нажатие на её подложку не должно закрывать и эту
 export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const backdrop = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  useSwipeDown(panel, backdrop, onClose)
+
   return (
-    <div className="fixed inset-0 z-20 flex animate-fade flex-col justify-end bg-black/30" onClick={onClose}>
+    <div ref={backdrop} className="fixed inset-0 z-20 flex animate-fade flex-col justify-end bg-black/30" onClick={onClose}>
       <div
+        ref={panel}
         className="mx-auto flex max-h-[92dvh] w-full max-w-xl animate-slide-up flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-card pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -17,6 +22,77 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
       </div>
     </div>
   )
+}
+
+// Панель утягивается вниз пальцем за любое место. Прокрученное содержимое сначала листается к началу,
+// и только от самого верха жест тянет панель. Отпущенная ниже четверти высоты или брошенная вниз — закрывается
+function useSwipeDown(panelRef: RefObject<HTMLDivElement | null>, backdropRef: RefObject<HTMLDivElement | null>, onClose: () => void) {
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+
+  useEffect(() => {
+    const panel = panelRef.current!
+    const backdrop = backdropRef.current!
+    let startY = 0
+    // Где палец был, когда панель начала тянуться; null — панель не тянется
+    let base: number | null = null
+    let lastY = 0
+    let lastTime = 0
+    let velocity = 0
+
+    const place = (offset: number) => {
+      panel.style.transform = offset > 0 ? `translateY(${offset}px)` : ''
+      backdrop.style.opacity = String(1 - Math.min(1, offset / panel.offsetHeight))
+    }
+    const settle = (from: number, to: number) => {
+      const options = { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }
+      panel.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }], options)
+      const fade = backdrop.animate([{ opacity: backdrop.style.opacity }, { opacity: to > 0 ? 0 : 1 }], options)
+      place(to)
+      return fade.finished
+    }
+
+    const onStart = (e: TouchEvent) => {
+      startY = lastY = e.touches[0].clientY
+      lastTime = e.timeStamp
+      base = null
+      velocity = 0
+    }
+    const onMove = (e: TouchEvent) => {
+      const y = e.touches[0].clientY
+      if (base === null) {
+        if (y <= startY || panel.scrollTop > 0) return
+        base = y
+      }
+      e.preventDefault()
+      velocity = (y - lastY) / Math.max(1, e.timeStamp - lastTime)
+      lastY = y
+      lastTime = e.timeStamp
+      place(Math.max(0, y - base))
+    }
+    const onEnd = (e: TouchEvent) => {
+      if (base === null) return
+      // Палец остановился перед тем, как отпустить: это не бросок
+      if (e.timeStamp - lastTime > 100) velocity = 0
+      const offset = Math.max(0, lastY - base)
+      base = null
+      if (offset > panel.offsetHeight / 4 || velocity > 0.5) void settle(offset, panel.offsetHeight).then(() => close.current())
+      else void settle(offset, 0)
+    }
+
+    panel.addEventListener('touchstart', onStart, { passive: true })
+    panel.addEventListener('touchmove', onMove, { passive: false })
+    panel.addEventListener('touchend', onEnd)
+    panel.addEventListener('touchcancel', onEnd)
+    return () => {
+      panel.removeEventListener('touchstart', onStart)
+      panel.removeEventListener('touchmove', onMove)
+      panel.removeEventListener('touchend', onEnd)
+      panel.removeEventListener('touchcancel', onEnd)
+    }
+  }, [panelRef, backdropRef])
 }
 
 export function Label({ children, className = '' }: { children: ReactNode; className?: string }) {
