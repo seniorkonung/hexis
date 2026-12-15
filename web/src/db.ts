@@ -9,6 +9,9 @@ export type Kind = 'insight' | 'principle'
 // Нарушение — ситуация для пункта была, а пользователь поступил вопреки ему
 export type Rating = 'idle' | 'useful' | 'vital' | 'violated'
 
+// Необязательная вторая оценка: насколько пункт запомнился, въелся
+export type MemoryMark = 'remember' | 'forgot'
+
 export type Entry = {
   id: string
   kind: Kind
@@ -19,8 +22,10 @@ export type Entry = {
   tags: string[]
   focus: boolean
   createdAt: number
-  // Дней до следующего показа после оценки
+  // Интервал по пользе в днях; итоговый растягивает память
   interval: number
+  // Ступень памяти: каждая удваивает интервал до следующего показа
+  memory: number
   // День следующего показа
   due: string
   // Оценок «не понадобилось» подряд
@@ -43,6 +48,7 @@ export type Mark = {
   id: string
   entryId: string
   rating: Rating
+  memory: MemoryMark | null
   at: number
 }
 
@@ -90,6 +96,18 @@ db.version(3)
       }),
   )
 
+// Записи получили память
+db.version(4)
+  .stores({})
+  .upgrade((tx) =>
+    tx
+      .table('entries')
+      .toCollection()
+      .modify((entry) => {
+        entry.memory = 0
+      }),
+  )
+
 export async function addEntry(kind: Kind, title: string, explanation: string, tags: string[]) {
   await db.entries.add({
     id: crypto.randomUUID(),
@@ -100,6 +118,7 @@ export async function addEntry(kind: Kind, title: string, explanation: string, t
     focus: false,
     createdAt: Date.now(),
     interval: 1,
+    memory: 0,
     due: today(),
     idleStreak: 0,
     lastRated: null,
@@ -119,10 +138,10 @@ export async function deleteEntry(id: string) {
 }
 
 // Оценка переносит следующий показ; к нарушению можно сразу записать урок
-export async function rate(entry: Entry, rating: Rating, lesson?: LessonText) {
+export async function rate(entry: Entry, rating: Rating, memory: MemoryMark | null, lesson?: LessonText) {
   await db.transaction('rw', db.entries, db.marks, db.lessons, async () => {
-    await db.entries.update(entry.id, schedule(entry, rating, today()))
-    await db.marks.add({ id: crypto.randomUUID(), entryId: entry.id, rating, at: Date.now() })
+    await db.entries.update(entry.id, schedule(entry, rating, memory, today()))
+    await db.marks.add({ id: crypto.randomUUID(), entryId: entry.id, rating, memory, at: Date.now() })
     if (lesson) await addLesson(entry.id, lesson)
   })
 }

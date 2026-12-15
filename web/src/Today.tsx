@@ -1,12 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, formatDay, today } from './days'
-import { allTags, db, rate, setTagEnabled, type Entry, type Lesson, type Rating } from './db'
+import { allTags, db, rate, setTagEnabled, type Entry, type Lesson, type MemoryMark, type Rating } from './db'
 import { pluralRu } from './plural'
 import { isDue, passesTagFilter, principleNumbers, reviewOrder } from './schedule'
 import { TagChip, TagStrip } from './Tags'
 import { EntryLabel, Explanation, Label, LessonView, PrimaryButton } from './ui'
 import { ViolationSheet } from './ViolationSheet'
+
+const memoryMarks: [MemoryMark, string][] = [
+  ['forgot', 'подзабыл'],
+  ['remember', 'помню'],
+]
 
 const HEXAGON = 'M12 2.5l8.25 4.75v9.5L12 21.5l-8.25-4.75v-9.5z'
 
@@ -22,6 +27,8 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
   const lessons = useLiveQuery(() => db.lessons.toArray())
   const disabledTags = useLiveQuery(() => db.settings.get('disabledTags').then((s) => s?.value ?? []))
   const [flippedId, setFlippedId] = useState<string | null>(null)
+  // Необязательная отметка памяти к текущей карточке; применяется вместе с оценкой пользы
+  const [memoryMark, setMemoryMark] = useState<{ id: string; mark: MemoryMark } | null>(null)
   const [violated, setViolated] = useState<Entry | null>(null)
 
   if (!entries || !lessons || !disabledTags) return null
@@ -34,6 +41,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
   const current = queue.at(0)
   const currentLessons = current ? byCreation(lessons.filter((l) => l.entryId === current.id)) : []
   const flipped = current !== undefined && flippedId === current.id
+  const mark = current !== undefined && memoryMark?.id === current.id ? memoryMark.mark : null
 
   return (
     <>
@@ -87,10 +95,26 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
               <PrimaryButton onClick={() => setFlippedId(current.id)}>Перевернуть</PrimaryButton>
             ) : (
               <>
-                <p className="mb-3 text-center text-sm text-muted">Понадобилось с прошлого раза?</p>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <p className="text-sm text-muted">Понадобилось?</p>
+                  <div className="flex gap-1.5">
+                    {memoryMarks.map(([m, label]) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setMemoryMark(mark === m ? null : { id: current.id, mark: m })}
+                        className={`rounded-full border px-3 py-1 text-[13px] transition ${
+                          mark === m ? 'border-ink bg-ink text-paper' : 'border-line text-muted'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="grid grid-cols-4 gap-2">
                   {ratings.map(({ rating, label, caption, fill }) => (
-                    <RatingButton key={rating} label={label} caption={caption} onClick={() => void rate(current, rating)}>
+                    <RatingButton key={rating} label={label} caption={caption} onClick={() => void rate(current, rating, mark)}>
                       {fill && <path d={fill} fill="currentColor" />}
                     </RatingButton>
                   ))}

@@ -93,7 +93,13 @@ export function EntrySheet({ id, initialEditing, onClose }: { id: string; initia
                   lastViolation!.at,
                 ).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}`}
           </p>
-          <p>Следующий показ — {entry.due <= today() ? 'сегодня' : formatDay(entry.due, { day: 'numeric', month: 'long' })}</p>
+          <p>
+            Следующий показ —{' '}
+            {entry.due <= today()
+              ? 'сегодня'
+              : formatDay(entry.due, { day: 'numeric', month: 'long', year: entry.due.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' })}
+          </p>
+          {entry.memory > 0 && <p>Запомнено — показывается в {2 ** entry.memory} {pluralRu(2 ** entry.memory, ['раз', 'раза', 'раз'])} реже</p>}
           <TextButton className="text-ember!" onClick={() => void remove()}>
             Удалить запись
           </TextButton>

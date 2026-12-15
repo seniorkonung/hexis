@@ -12,7 +12,7 @@ export function ViolationSheet({ entry, onClose }: { entry: Entry; onClose: () =
   const empty = isLessonEmpty(lesson)
 
   const submit = async () => {
-    await rate(entry, 'violated', empty ? undefined : trimLesson(lesson))
+    await rate(entry, 'violated', null, empty ? undefined : trimLesson(lesson))
     onClose()
   }
 

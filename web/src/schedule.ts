@@ -1,9 +1,13 @@
 import { addDays } from './days'
-import type { Entry, Rating } from './db'
+import type { Entry, MemoryMark, Rating } from './db'
 
-// Потолок интервала: даже ненужная карточка возвращается хотя бы раз в месяц,
+// Потолок интервала по пользе: даже ненужная карточка возвращается хотя бы раз в месяц,
 // чтобы редкие, но важные пункты не пропадали
 const MAX_INTERVAL = 30
+
+// Потолок с учётом памяти: даже въевшийся пункт раз в полгода перечитывается —
+// проверить, согласен ли с ним до сих пор
+const MAX_SPAN = 180
 
 // После стольких оценок «не понадобилось» подряд приложение предлагает отсеять карточку
 export const SIFT_STREAK = 4
@@ -22,11 +26,32 @@ function nextInterval(interval: number, rating: Rating) {
   }
 }
 
-export function schedule(entry: Entry, rating: Rating, day: string): Pick<Entry, 'interval' | 'due' | 'idleStreak' | 'lastRated'> {
+// Нарушение сбрасывает память: в нужный момент пункт не сработал
+function nextMemory(memory: number, rating: Rating, mark: MemoryMark | null) {
+  if (rating === 'violated') return 0
+  switch (mark) {
+    case 'remember':
+      return memory + 1
+    case 'forgot':
+      return Math.max(0, memory - 1)
+    case null:
+      return memory
+  }
+}
+
+// Польза и память независимы: интервал по пользе растягивается вдвое за каждую ступень памяти
+export function schedule(
+  entry: Entry,
+  rating: Rating,
+  mark: MemoryMark | null,
+  day: string,
+): Pick<Entry, 'interval' | 'memory' | 'due' | 'idleStreak' | 'lastRated'> {
   const interval = nextInterval(entry.interval, rating)
+  const memory = nextMemory(entry.memory, rating, mark)
   return {
     interval,
-    due: addDays(day, interval),
+    memory,
+    due: addDays(day, Math.min(interval * 2 ** memory, MAX_SPAN)),
     idleStreak: rating === 'idle' ? entry.idleStreak + 1 : 0,
     lastRated: day,
   }
