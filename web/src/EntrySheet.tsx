@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type ReactNode } from 'react'
 import { formatDay, today } from './days'
 import { db, deleteEntry, updateEntry, type Entry } from './db'
+import { DraftsContext, useDraft, useDrafts } from './drafts'
 import { LessonEditor, NewLesson } from './LessonEditor'
 import { pluralRu } from './plural'
 import { isSiftCandidate, principleNumbers } from './schedule'
@@ -19,6 +20,7 @@ export function EntrySheet({ id, initialEditing, onClose }: { id: string; initia
   const [editing, setEditing] = useState(initialEditing)
   const [addingLesson, setAddingLesson] = useState(false)
   const [violating, setViolating] = useState(false)
+  const { drafts, commit } = useDrafts()
 
   const entry = entries?.find((e) => e.id === id)
   if (!entry || !lessons || !violations) return null
@@ -34,76 +36,78 @@ export function EntrySheet({ id, initialEditing, onClose }: { id: string; initia
   return (
     <>
       <Sheet onClose={onClose}>
-        <div className="flex items-center justify-between">
-          <EntryLabel entry={entry} number={principleNumbers(entries!).get(entry.id)} />
-          <TextButton className="-my-2 font-medium text-ink!" onClick={onClose}>
-            Готово
-          </TextButton>
-        </div>
-
-        {editing ? (
-          <TextEditor entry={entry} onDone={() => setEditing(false)} />
-        ) : (
-          <div onClick={() => setEditing(true)} className="mt-3">
-            <p className="font-serif text-2xl leading-[1.3] whitespace-pre-wrap">{entry.title}</p>
-            {entry.explanation && <Explanation text={entry.explanation} className="mt-4" />}
-            {entry.tags.length > 0 && <p className="mt-4 text-sm text-muted">{entry.tags.join(' · ')}</p>}
+        <DraftsContext.Provider value={drafts}>
+          <div className="flex items-center justify-between">
+            <EntryLabel entry={entry} number={principleNumbers(entries!).get(entry.id)} />
+            <TextButton className="-my-2 font-medium text-ink!" onClick={() => void commit().then(onClose)}>
+              Готово
+            </TextButton>
           </div>
-        )}
 
-        {isSiftCandidate(entry) && (
-          <div className="mt-6 rounded-2xl bg-paper p-4">
-            <p className="text-[15px]">
-              {entry.idleStreak} {pluralRu(entry.idleStreak, ['раз', 'раза', 'раз'])} подряд не понадобилось. Отсеять?
-            </p>
-            <div className="mt-2 flex gap-5">
-              <TextButton className="text-ember!" onClick={() => void remove()}>
-                Отсеять
-              </TextButton>
-              <TextButton onClick={() => void updateEntry(entry.id, { idleStreak: 0 })}>Оставить</TextButton>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Chip active={entry.focus} onClick={() => void updateEntry(entry.id, { focus: !entry.focus })}>
-            {entry.focus ? 'В фокусе' : 'В фокус'}
-          </Chip>
-          <Chip onClick={() => setViolating(true)}>Нарушил</Chip>
-          {entry.kind === 'insight' && <Chip onClick={() => void updateEntry(entry.id, { kind: 'principle' })}>В кодекс</Chip>}
-        </div>
-
-        <Label className="mt-9 mb-4">Уроки</Label>
-        <div className="space-y-6">
-          {lessons.map((l) => (
-            <LessonEditor key={l.id} lesson={l} />
-          ))}
-          {addingLesson ? (
-            <NewLesson entryId={entry.id} onDone={() => setAddingLesson(false)} />
+          {editing ? (
+            <TextEditor entry={entry} />
           ) : (
-            <TextButton onClick={() => setAddingLesson(true)}>+ Урок «если — то»</TextButton>
+            <div onClick={() => setEditing(true)} className="mt-3">
+              <p className="font-serif text-2xl leading-[1.3] whitespace-pre-wrap">{entry.title}</p>
+              {entry.explanation && <Explanation text={entry.explanation} className="mt-4" />}
+              {entry.tags.length > 0 && <p className="mt-4 text-sm text-muted">{entry.tags.join(' · ')}</p>}
+            </div>
           )}
-        </div>
 
-        <div className="mt-9 space-y-1 border-t border-line pt-4 text-sm text-muted">
-          <p>
-            {violations.length === 0
-              ? 'Нарушений не было'
-              : `${violations.length} ${pluralRu(violations.length, ['нарушение', 'нарушения', 'нарушений'])}, последнее — ${new Date(
-                  lastViolation!.at,
-                ).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}`}
-          </p>
-          <p>
-            Следующий показ —{' '}
-            {entry.due <= today()
-              ? 'сегодня'
-              : formatDay(entry.due, { day: 'numeric', month: 'long', year: entry.due.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' })}
-          </p>
-          {entry.memory > 0 && <p>Запомнено — показывается в {2 ** entry.memory} {pluralRu(2 ** entry.memory, ['раз', 'раза', 'раз'])} реже</p>}
-          <TextButton className="text-ember!" onClick={() => void remove()}>
-            Удалить запись
-          </TextButton>
-        </div>
+          {isSiftCandidate(entry) && (
+            <div className="mt-6 rounded-2xl bg-paper p-4">
+              <p className="text-[15px]">
+                {entry.idleStreak} {pluralRu(entry.idleStreak, ['раз', 'раза', 'раз'])} подряд не понадобилось. Отсеять?
+              </p>
+              <div className="mt-2 flex gap-5">
+                <TextButton className="text-ember!" onClick={() => void remove()}>
+                  Отсеять
+                </TextButton>
+                <TextButton onClick={() => void updateEntry(entry.id, { idleStreak: 0 })}>Оставить</TextButton>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap gap-2">
+            <Chip active={entry.focus} onClick={() => void updateEntry(entry.id, { focus: !entry.focus })}>
+              {entry.focus ? 'В фокусе' : 'В фокус'}
+            </Chip>
+            <Chip onClick={() => setViolating(true)}>Нарушил</Chip>
+            {entry.kind === 'insight' && <Chip onClick={() => void updateEntry(entry.id, { kind: 'principle' })}>В кодекс</Chip>}
+          </div>
+
+          <Label className="mt-9 mb-4">Уроки</Label>
+          <div className="space-y-6">
+            {lessons.map((l) => (
+              <LessonEditor key={l.id} lesson={l} />
+            ))}
+            {addingLesson ? (
+              <NewLesson entryId={entry.id} />
+            ) : (
+              <TextButton onClick={() => setAddingLesson(true)}>+ Урок «если — то»</TextButton>
+            )}
+          </div>
+
+          <div className="mt-9 space-y-1 border-t border-line pt-4 text-sm text-muted">
+            <p>
+              {violations.length === 0
+                ? 'Нарушений не было'
+                : `${violations.length} ${pluralRu(violations.length, ['нарушение', 'нарушения', 'нарушений'])}, последнее — ${new Date(
+                    lastViolation!.at,
+                  ).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}`}
+            </p>
+            <p>
+              Следующий показ —{' '}
+              {entry.due <= today()
+                ? 'сегодня'
+                : formatDay(entry.due, { day: 'numeric', month: 'long', year: entry.due.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' })}
+            </p>
+            {entry.memory > 0 && <p>Запомнено — показывается в {2 ** entry.memory} {pluralRu(2 ** entry.memory, ['раз', 'раза', 'раз'])} реже</p>}
+            <TextButton className="text-ember!" onClick={() => void remove()}>
+              Удалить запись
+            </TextButton>
+          </div>
+        </DraftsContext.Provider>
       </Sheet>
 
       {violating && <ViolationSheet entry={entry} onClose={() => setViolating(false)} />}
@@ -111,24 +115,18 @@ export function EntrySheet({ id, initialEditing, onClose }: { id: string; initia
   )
 }
 
-function TextEditor({ entry, onDone }: { entry: Entry; onDone: () => void }) {
+// Правка заголовка, разъяснения и тегов; сохраняется кнопкой «Готово». Без заголовка запись не сохраняется
+function TextEditor({ entry }: { entry: Entry }) {
   const [draft, setDraft] = useState({ title: entry.title, explanation: entry.explanation })
   const [tags, setTags] = useState(entry.tags)
+  useDraft('entry', async () => {
+    if (draft.title.trim()) await updateEntry(entry.id, { title: draft.title.trim(), explanation: draft.explanation.trim(), tags })
+  })
   return (
     <div className="mt-3">
       <EntryFields {...draft} titlePlaceholder="Заголовок" onChange={setDraft} />
       <div className="mt-3">
         <TagPicker value={tags} onChange={setTags} />
-      </div>
-      <div className="mt-2 flex justify-end gap-5">
-        <TextButton onClick={onDone}>Отмена</TextButton>
-        <TextButton
-          className="font-medium text-ink!"
-          disabled={!draft.title.trim()}
-          onClick={() => void updateEntry(entry.id, { title: draft.title.trim(), explanation: draft.explanation.trim(), tags }).then(onDone)}
-        >
-          Сохранить
-        </TextButton>
       </div>
     </div>
   )

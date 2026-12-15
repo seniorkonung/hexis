@@ -1,52 +1,36 @@
 import { useState } from 'react'
-import { addLesson, deleteLesson, updateLesson, type Lesson } from './db'
+import { addLesson, deleteLesson, updateLesson, type Lesson, type LessonText } from './db'
+import { useDraft } from './drafts'
 import { isLessonComplete, trimLesson } from './lessons'
 import { LessonFields, LessonView, TextButton } from './ui'
 
-// Урок, который переписывается по нажатию
+// Урок, который переписывается по нажатию; правка сохраняется главной кнопкой панели.
+// Недописанный урок — без «если» или «то» — не сохраняется
 export function LessonEditor({ lesson }: { lesson: Lesson }) {
-  const [draft, setDraft] = useState<Lesson | null>(null)
+  const [draft, setDraft] = useState<LessonText | null>(null)
+  useDraft(lesson.id, async () => {
+    if (draft && isLessonComplete(draft)) await updateLesson(lesson.id, trimLesson(draft))
+  })
 
-  if (!draft) return <LessonView lesson={lesson} onClick={() => setDraft(lesson)} />
+  if (!draft) return <LessonView lesson={lesson} onClick={() => setDraft({ if: lesson.if, then: lesson.then })} />
 
   return (
     <div>
-      <LessonFields value={draft} onChange={(v) => setDraft({ ...draft, ...v })} />
-      <div className="mt-1 flex justify-between">
-        <TextButton className="text-ember" onClick={() => void deleteLesson(lesson.id)}>
-          Удалить
+      <LessonFields value={draft} onChange={setDraft} />
+      <div className="mt-1 flex justify-end">
+        <TextButton className="text-ember!" onClick={() => void deleteLesson(lesson.id)}>
+          Удалить урок
         </TextButton>
-        <div className="flex gap-5">
-          <TextButton onClick={() => setDraft(null)}>Отмена</TextButton>
-          <TextButton
-            className="font-medium text-ink!"
-            disabled={!isLessonComplete(draft)}
-            onClick={() => void updateLesson(lesson.id, trimLesson(draft)).then(() => setDraft(null))}
-          >
-            Сохранить
-          </TextButton>
-        </div>
       </div>
     </div>
   )
 }
 
-// Новый урок к пункту
-export function NewLesson({ entryId, onDone }: { entryId: string; onDone: () => void }) {
+// Новый урок к пункту; добавляется главной кнопкой панели, если дописан
+export function NewLesson({ entryId }: { entryId: string }) {
   const [draft, setDraft] = useState({ if: '', then: '' })
-  return (
-    <div>
-      <LessonFields value={draft} onChange={setDraft} />
-      <div className="mt-1 flex justify-end gap-5">
-        <TextButton onClick={onDone}>Отмена</TextButton>
-        <TextButton
-          className="font-medium text-ink!"
-          disabled={!isLessonComplete(draft)}
-          onClick={() => void addLesson(entryId, trimLesson(draft)).then(onDone)}
-        >
-          Добавить
-        </TextButton>
-      </div>
-    </div>
-  )
+  useDraft('new-lesson', async () => {
+    if (isLessonComplete(draft)) await addLesson(entryId, trimLesson(draft))
+  })
+  return <LessonFields value={draft} onChange={setDraft} />
 }
