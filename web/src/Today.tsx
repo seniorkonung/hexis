@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, formatDay, today } from './days'
-import { db, rate, type Entry, type Lesson, type Rating } from './db'
+import { allTags, db, rate, setTagEnabled, type Entry, type Lesson, type Rating } from './db'
 import { pluralRu } from './plural'
-import { isDue, principleNumbers, reviewOrder } from './schedule'
+import { isDue, passesTagFilter, principleNumbers, reviewOrder } from './schedule'
+import { TagChip, TagStrip } from './Tags'
 import { EntryLabel, Explanation, Label, LessonView, PrimaryButton } from './ui'
 import { ViolationSheet } from './ViolationSheet'
 
@@ -16,13 +17,15 @@ const ratings: [Exclude<Rating, 'violated'>, string][] = [
 export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: string) => void }) {
   const entries = useLiveQuery(() => db.entries.toArray())
   const lessons = useLiveQuery(() => db.lessons.toArray())
+  const disabledTags = useLiveQuery(() => db.settings.get('disabledTags').then((s) => s?.value ?? []))
   const [flippedId, setFlippedId] = useState<string | null>(null)
   const [violated, setViolated] = useState<Entry | null>(null)
 
-  if (!entries || !lessons) return null
+  if (!entries || !lessons || !disabledTags) return null
 
   const day = today()
-  const queue = entries.filter((e) => isDue(e, day)).sort(reviewOrder)
+  const due = entries.filter((e) => isDue(e, day))
+  const queue = due.filter((e) => passesTagFilter(e, disabledTags)).sort(reviewOrder)
   const done = entries.filter((e) => e.lastRated === day).length
   const total = done + queue.length
   const current = queue.at(0)
@@ -43,10 +46,28 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
         )}
       </header>
 
+      {allTags(entries).length > 0 && (
+        <div className="mb-5">
+          <TagStrip>
+            {allTags(entries).map((tag) => {
+              const on = !disabledTags.includes(tag)
+              return (
+                <TagChip key={tag} on={on} onClick={() => void setTagEnabled(tag, !on)}>
+                  {tag}
+                </TagChip>
+              )
+            })}
+          </TagStrip>
+        </div>
+      )}
+
       {entries.length === 0 ? (
         <Empty onAdd={onAdd} />
       ) : current === undefined ? (
-        <Done count={entries.filter((e) => isDue(e, addDays(day, 1))).length} />
+        <Done
+          tomorrow={entries.filter((e) => isDue(e, addDays(day, 1)) && passesTagFilter(e, disabledTags)).length}
+          hidden={due.length - queue.length}
+        />
       ) : (
         <>
           <Card
@@ -190,11 +211,16 @@ function Card({
                 </p>
               </div>
             )}
-            {canFlip && (
-              <p className="flex items-center gap-2 text-sm text-muted">
-                <FlipIcon />
-                {lessons.length} {pluralRu(lessons.length, ['урок', 'урока', 'уроков'])}
-              </p>
+              {(canFlip || entry.tags.length > 0) && (
+              <div className="flex items-center justify-between gap-4 text-sm text-muted">
+                <p>{entry.tags.join(' · ')}</p>
+                {canFlip && (
+                  <p className="flex shrink-0 items-center gap-2">
+                    <FlipIcon />
+                    {lessons.length} {pluralRu(lessons.length, ['урок', 'урока', 'уроков'])}
+                  </p>
+                )}
+              </div>
             )}
           </>
         )}
@@ -223,14 +249,19 @@ function RatingButton({ accent = false, onClick, children }: { accent?: boolean;
   )
 }
 
-function Done({ count }: { count: number }) {
+function Done({ tomorrow, hidden }: { tomorrow: number; hidden: number }) {
   return (
     <div className="flex flex-1 animate-rise flex-col items-center justify-center pb-16 text-center">
       <Hexagon />
       <p className="mt-6 font-serif text-[1.7rem]">На сегодня всё</p>
       <p className="mt-2 text-muted">
-        {count === 0 ? 'Завтра повторять нечего' : `Завтра — ${count} ${pluralRu(count, ['карточка', 'карточки', 'карточек'])}`}
+        {tomorrow === 0 ? 'Завтра повторять нечего' : `Завтра — ${tomorrow} ${pluralRu(tomorrow, ['карточка', 'карточки', 'карточек'])}`}
       </p>
+      {hidden > 0 && (
+        <p className="mt-1 text-sm text-muted">
+          Ещё {hidden} {pluralRu(hidden, ['ждёт', 'ждут', 'ждут'])} под выключенными тегами
+        </p>
+      )}
     </div>
   )
 }

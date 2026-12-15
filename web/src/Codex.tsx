@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { db, type Kind } from './db'
+import { allTags, db, type Kind } from './db'
 import { pluralRu } from './plural'
 import { isSiftCandidate, principleNumbers } from './schedule'
+import { TagChip, TagStrip } from './Tags'
 import { Segmented } from './ui'
 
 export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
@@ -10,12 +11,17 @@ export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
   const lessons = useLiveQuery(() => db.lessons.toArray())
   const marks = useLiveQuery(() => db.marks.toArray())
   const [kind, setKind] = useState<Kind>('principle')
+  const [tag, setTag] = useState<string | null>(null)
 
   if (!entries || !lessons || !marks) return null
 
   const numbers = principleNumbers(entries)
-  const count = (k: Kind) => entries.filter((e) => e.kind === k).length
-  const shown = entries
+  const tags = allTags(entries)
+  // Тег мог исчезнуть вместе с последней записью, которая его носила
+  const selected = tag !== null && tags.includes(tag) ? tag : null
+  const tagged = selected === null ? entries : entries.filter((e) => e.tags.includes(selected))
+  const count = (k: Kind) => tagged.filter((e) => e.kind === k).length
+  const shown = tagged
     .filter((e) => e.kind === kind)
     .sort((a, b) => Number(b.focus) - Number(a.focus) || a.createdAt - b.createdAt)
 
@@ -34,9 +40,26 @@ export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
         ]}
       />
 
+      {tags.length > 0 && (
+        <div className="mt-4">
+          <TagStrip>
+            <TagChip on={selected === null} onClick={() => setTag(null)}>
+              Все
+            </TagChip>
+            {tags.map((t) => (
+              <TagChip key={t} on={selected === t} onClick={() => setTag(selected === t ? null : t)}>
+                {t}
+              </TagChip>
+            ))}
+          </TagStrip>
+        </div>
+      )}
+
       {shown.length === 0 ? (
         <p className="mx-auto mt-16 max-w-72 text-center text-muted">
-          {kind === 'principle'
+          {selected !== null
+            ? `${kind === 'principle' ? 'Пунктов' : 'Инсайтов'} с тегом «${selected}» нет.`
+            : kind === 'principle'
             ? 'Пунктов пока нет. Переведите сюда инсайт, доказавший пользу, или запишите пункт сразу.'
             : 'Инсайтов нет. Сюда попадает всё новое, что вы поняли.'}
         </p>
@@ -46,6 +69,7 @@ export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
             const lessonCount = lessons.filter((l) => l.entryId === entry.id).length
             const violationCount = marks.filter((m) => m.entryId === entry.id && m.rating === 'violated').length
             const meta = [
+              ...entry.tags,
               lessonCount > 0 && `${lessonCount} ${pluralRu(lessonCount, ['урок', 'урока', 'уроков'])}`,
               violationCount > 0 && `${violationCount} ${pluralRu(violationCount, ['нарушение', 'нарушения', 'нарушений'])}`,
             ].filter(Boolean)

@@ -15,6 +15,8 @@ export type Entry = {
   title: string
   // Разъяснение к заголовку, бывает длинным; пустое — разъяснения нет
   explanation: string
+  // Области жизни, к которым относится запись
+  tags: string[]
   focus: boolean
   createdAt: number
   // Дней до следующего показа после оценки
@@ -44,12 +46,16 @@ export type Mark = {
   at: number
 }
 
+// Теги, выключенные для повторения; новый тег включён
+export type Setting = { id: 'disabledTags'; value: string[] }
+
 export type LessonText = Pick<Lesson, 'if' | 'then'>
 
 export const db = new Dexie('hexis') as Dexie & {
   entries: EntityTable<Entry, 'id'>
   lessons: EntityTable<Lesson, 'id'>
   marks: EntityTable<Mark, 'id'>
+  settings: EntityTable<Setting, 'id'>
 }
 
 db.version(1).stores({
@@ -72,12 +78,25 @@ db.version(2)
       }),
   )
 
-export async function addEntry(kind: Kind, title: string, explanation: string) {
+// Записи получили теги
+db.version(3)
+  .stores({ settings: 'id' })
+  .upgrade((tx) =>
+    tx
+      .table('entries')
+      .toCollection()
+      .modify((entry) => {
+        entry.tags = []
+      }),
+  )
+
+export async function addEntry(kind: Kind, title: string, explanation: string, tags: string[]) {
   await db.entries.add({
     id: crypto.randomUUID(),
     kind,
     title,
     explanation,
+    tags,
     focus: false,
     createdAt: Date.now(),
     interval: 1,
@@ -87,7 +106,7 @@ export async function addEntry(kind: Kind, title: string, explanation: string) {
   })
 }
 
-export async function updateEntry(id: string, changes: Partial<Pick<Entry, 'kind' | 'title' | 'explanation' | 'focus' | 'idleStreak'>>) {
+export async function updateEntry(id: string, changes: Partial<Pick<Entry, 'kind' | 'title' | 'explanation' | 'tags' | 'focus' | 'idleStreak'>>) {
   await db.entries.update(id, changes)
 }
 
@@ -119,3 +138,13 @@ export async function updateLesson(id: string, lesson: LessonText) {
 export async function deleteLesson(id: string) {
   await db.lessons.delete(id)
 }
+
+export async function setTagEnabled(tag: string, enabled: boolean) {
+  await db.transaction('rw', db.settings, async () => {
+    const disabled = (await db.settings.get('disabledTags'))?.value ?? []
+    await db.settings.put({ id: 'disabledTags', value: enabled ? disabled.filter((t) => t !== tag) : [...disabled, tag] })
+  })
+}
+
+// Теги существуют, пока хотя бы одна запись их носит
+export const allTags = (entries: Entry[]) => [...new Set(entries.flatMap((e) => e.tags))].sort((a, b) => a.localeCompare(b, 'ru'))

@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { addEntry, type Kind } from './db'
+import { TagPicker } from './Tags'
 import { EntryFields, PrimaryButton, Segmented, Sheet } from './ui'
 
 export function AddSheet({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<Kind>('insight')
   const [draft, setDraft] = useState({ title: '', explanation: '' })
+  const [tags, setTags] = useState<string[]>([])
 
   const save = async () => {
-    await addEntry(kind, draft.title.trim(), draft.explanation.trim())
+    await addEntry(kind, draft.title.trim(), draft.explanation.trim(), tags)
     onClose()
   }
 
@@ -25,6 +27,9 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
         <EntryFields {...draft} titlePlaceholder={kind === 'insight' ? 'Что вы поняли?' : 'Как вы живёте и поступаете?'} onChange={setDraft} />
       </div>
       <div className="mt-4">
+        <TagPicker value={tags} onChange={setTags} />
+      </div>
+      <div className="mt-6">
         <PrimaryButton disabled={!draft.title.trim()} onClick={() => void save()}>
           Записать
         </PrimaryButton>

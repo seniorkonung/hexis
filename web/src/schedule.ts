@@ -36,10 +36,15 @@ export const isDue = (entry: Entry, day: string) => entry.due <= day || (entry.f
 
 export const isSiftCandidate = (entry: Entry) => entry.idleStreak >= SIFT_STREAK
 
-// Пункты в фокусе первыми, затем — кто дольше ждёт
+// Очередь по важности: фокус, затем самые нужные — с коротким интервалом, затем кто дольше ждёт.
+// Недоделанным остаётся наименее нужное, а наплыв после паузы пристраивается за важным
 export function reviewOrder(a: Entry, b: Entry) {
-  return Number(b.focus) - Number(a.focus) || a.due.localeCompare(b.due) || a.createdAt - b.createdAt
+  return Number(b.focus) - Number(a.focus) || a.interval - b.interval || a.due.localeCompare(b.due) || a.createdAt - b.createdAt
 }
+
+// Запись выпадает из повторения, только когда выключены все её теги; фокус сильнее фильтра
+export const passesTagFilter = (entry: Entry, disabledTags: string[]) =>
+  entry.focus || entry.tags.length === 0 || entry.tags.some((t) => !disabledTags.includes(t))
 
 // Номера пунктов кодекса по порядку записи, как главы «Энхиридиона»
 export function principleNumbers(entries: Entry[]) {

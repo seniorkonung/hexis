@@ -5,6 +5,7 @@ import { db, deleteEntry, updateEntry, type Entry } from './db'
 import { LessonEditor, NewLesson } from './LessonEditor'
 import { pluralRu } from './plural'
 import { isSiftCandidate, principleNumbers } from './schedule'
+import { TagPicker } from './Tags'
 import { EntryFields, EntryLabel, Explanation, Label, Sheet, TextButton } from './ui'
 import { ViolationSheet } from './ViolationSheet'
 
@@ -46,6 +47,7 @@ export function EntrySheet({ id, initialEditing, onClose }: { id: string; initia
           <div onClick={() => setEditing(true)} className="mt-3">
             <p className="font-serif text-2xl leading-[1.3] whitespace-pre-wrap">{entry.title}</p>
             {entry.explanation && <Explanation text={entry.explanation} className="mt-4" />}
+            {entry.tags.length > 0 && <p className="mt-4 text-sm text-muted">{entry.tags.join(' · ')}</p>}
           </div>
         )}
 
@@ -105,15 +107,19 @@ export function EntrySheet({ id, initialEditing, onClose }: { id: string; initia
 
 function TextEditor({ entry, onDone }: { entry: Entry; onDone: () => void }) {
   const [draft, setDraft] = useState({ title: entry.title, explanation: entry.explanation })
+  const [tags, setTags] = useState(entry.tags)
   return (
     <div className="mt-3">
       <EntryFields {...draft} titlePlaceholder="Заголовок" onChange={setDraft} />
-      <div className="flex justify-end gap-5">
+      <div className="mt-3">
+        <TagPicker value={tags} onChange={setTags} />
+      </div>
+      <div className="mt-2 flex justify-end gap-5">
         <TextButton onClick={onDone}>Отмена</TextButton>
         <TextButton
           className="font-medium text-ink!"
           disabled={!draft.title.trim()}
-          onClick={() => void updateEntry(entry.id, { title: draft.title.trim(), explanation: draft.explanation.trim() }).then(onDone)}
+          onClick={() => void updateEntry(entry.id, { title: draft.title.trim(), explanation: draft.explanation.trim(), tags }).then(onDone)}
         >
           Сохранить
         </TextButton>
