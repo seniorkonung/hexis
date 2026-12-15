@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import type { Entry, LessonText } from './db'
 
 // Нижняя панель на подложке; нажатие на подложку закрывает её. Вложенную панель рисуют рядом, а не внутри:
@@ -52,19 +52,18 @@ export function EntryFields({
 }) {
   return (
     <>
-      <textarea
+      <AutoTextarea
         autoFocus
         value={title}
         placeholder={titlePlaceholder}
         onChange={(e) => onChange({ title: e.target.value, explanation })}
-        rows={1}
-        className="field-sizing-content w-full resize-none bg-transparent font-serif text-2xl leading-[1.3] outline-none"
+        className="w-full bg-transparent font-serif text-2xl leading-[1.3] outline-none"
       />
-      <textarea
+      <AutoTextarea
         value={explanation}
         placeholder="Разъяснение — необязательно"
         onChange={(e) => onChange({ title, explanation: e.target.value })}
-        className="field-sizing-content mt-3 min-h-[3lh] w-full resize-none bg-transparent font-serif text-[17px] leading-relaxed outline-none"
+        className="mt-3 min-h-[3lh] w-full bg-transparent font-serif text-[17px] leading-relaxed outline-none"
       />
     </>
   )
@@ -149,13 +148,38 @@ function LessonField({ keyword, placeholder, value, onChange }: { keyword: strin
   return (
     <label className="flex items-baseline gap-3 px-4 py-3">
       <Keyword>{keyword}</Keyword>
-      <textarea
-        rows={2}
+      <AutoTextarea
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="field-sizing-content min-h-[2lh] flex-1 resize-none bg-transparent font-serif text-[17px] leading-snug outline-none"
+        className="min-h-[2lh] flex-1 bg-transparent font-serif text-[17px] leading-snug outline-none"
       />
     </label>
   )
+}
+
+// Поле, которое растёт по тексту без прокрутки. Высота пересчитывается при вводе,
+// при смене ширины и после загрузки шрифта: все три меняют число строк
+function AutoTextarea({ className = '', ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current!
+    let width = 0
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
+    }
+    fit()
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      fit()
+    })
+    observer.observe(el)
+    void document.fonts.ready.then(fit)
+    return () => observer.disconnect()
+  }, [props.value])
+
+  return <textarea rows={1} {...props} ref={ref} className={`resize-none overflow-hidden ${className}`} />
 }
