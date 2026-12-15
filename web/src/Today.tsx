@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { addDays, formatDay, today } from './days'
 import { db, rate, type Entry, type Lesson, type Rating } from './db'
 import { pluralRu } from './plural'
@@ -104,6 +104,35 @@ function Card({
   onEdit: () => void
 }) {
   const canFlip = lessons.length > 0
+  const ref = useRef<HTMLDivElement>(null)
+  // Сторона, которая сейчас нарисована; отстаёт от flipped на первую половину поворота
+  const [shownBack, setShownBack] = useState(flipped)
+  const turning = useRef<Animation | null>(null)
+
+  // Первая половина поворота: карточка встаёт ребром
+  useEffect(() => {
+    if (flipped === shownBack) return
+    const half = ref.current!.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }], {
+      duration: 180,
+      easing: 'cubic-bezier(.4,0,1,1)',
+      fill: 'forwards',
+    })
+    turning.current = half
+    half.finished.then(() => setShownBack(flipped)).catch(() => {})
+    return () => half.cancel()
+  }, [flipped, shownBack])
+
+  // Вторая половина: другая сторона уже нарисована, и высота карточки сменилась, пока её не видно
+  useLayoutEffect(() => {
+    const card = ref.current!
+    if (!turning.current) return
+    turning.current.cancel()
+    turning.current = null
+    card.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], { duration: 240, easing: 'cubic-bezier(0,0,.2,1)' })
+    const top = card.getBoundingClientRect().top
+    if (top < 0) window.scrollBy({ top: top - 16, behavior: 'smooth' })
+  }, [shownBack])
+
   const edit = (
     <button
       type="button"
@@ -117,63 +146,53 @@ function Card({
       <PencilIcon />
     </button>
   )
+
   return (
     <div className="flex min-h-[22rem] flex-1 animate-rise flex-col perspective-[1800px]" onClick={canFlip ? onFlip : undefined}>
-      {/* Стороны лежат в одной ячейке сетки: высоту карточки задаёт бо́льшая из них, длинный текст листается вместе со страницей */}
       <div
-        className={`grid flex-1 transition-transform duration-500 ease-[cubic-bezier(.3,.7,.2,1)] transform-3d ${
-          flipped ? 'rotate-y-180' : ''
-        }`}
+        ref={ref}
+        className="flex flex-1 flex-col rounded-[28px] border border-line bg-card p-7 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)]"
       >
-        <Face>
-          <div className="flex items-center justify-between">
-            <EntryLabel entry={entry} number={number} />
-            {edit}
-          </div>
-          {entry.explanation ? (
-            <div className="flex-1 py-6">
-              <p className="font-serif text-[1.5rem] leading-[1.3] text-balance whitespace-pre-wrap">{entry.title}</p>
-              <Explanation text={entry.explanation} className="mt-4" />
+        {shownBack ? (
+          <>
+            <div className="flex items-center justify-between">
+              <Label>Уроки</Label>
+              {edit}
             </div>
-          ) : (
-            <div className="flex flex-1 items-center py-6">
-              <p className={`font-serif whitespace-pre-wrap text-balance ${entry.title.length > 220 ? 'text-xl leading-snug' : 'text-[1.7rem] leading-[1.3]'}`}>
-                {entry.title}
+            <div className="flex flex-1 flex-col justify-center gap-6 py-6">
+              {lessons.map((lesson) => (
+                <LessonView key={lesson.id} lesson={lesson} />
+              ))}
+            </div>
+            <p className="line-clamp-2 font-serif text-sm text-muted">{entry.title}</p>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between">
+              <EntryLabel entry={entry} number={number} />
+              {edit}
+            </div>
+            {entry.explanation ? (
+              <div className="flex-1 py-6">
+                <p className="font-serif text-[1.5rem] leading-[1.3] text-balance whitespace-pre-wrap">{entry.title}</p>
+                <Explanation text={entry.explanation} className="mt-4" />
+              </div>
+            ) : (
+              <div className="flex flex-1 items-center py-6">
+                <p className={`font-serif whitespace-pre-wrap text-balance ${entry.title.length > 220 ? 'text-xl leading-snug' : 'text-[1.7rem] leading-[1.3]'}`}>
+                  {entry.title}
+                </p>
+              </div>
+            )}
+            {canFlip && (
+              <p className="flex items-center gap-2 text-sm text-muted">
+                <FlipIcon />
+                {lessons.length} {pluralRu(lessons.length, ['урок', 'урока', 'уроков'])}
               </p>
-            </div>
-          )}
-          {canFlip && (
-            <p className="flex items-center gap-2 text-sm text-muted">
-              <FlipIcon />
-              {lessons.length} {pluralRu(lessons.length, ['урок', 'урока', 'уроков'])}
-            </p>
-          )}
-        </Face>
-        <Face back>
-          <div className="flex items-center justify-between">
-            <Label>Уроки</Label>
-            {edit}
-          </div>
-          <div className="flex flex-1 flex-col justify-center gap-6 py-6">
-            {lessons.map((lesson) => (
-              <LessonView key={lesson.id} lesson={lesson} />
-            ))}
-          </div>
-          <p className="line-clamp-2 font-serif text-sm text-muted">{entry.title}</p>
-        </Face>
+            )}
+          </>
+        )}
       </div>
-    </div>
-  )
-}
-
-function Face({ back = false, children }: { back?: boolean; children: ReactNode }) {
-  return (
-    <div
-      className={`flex flex-col rounded-[28px] [grid-area:1/1] border border-line bg-card p-7 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)] backface-hidden ${
-        back ? 'rotate-y-180' : ''
-      }`}
-    >
-      {children}
     </div>
   )
 }
