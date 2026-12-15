@@ -129,9 +129,13 @@ function Card({
     turning.current.cancel()
     turning.current = null
     card.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], { duration: 240, easing: 'cubic-bezier(0,0,.2,1)' })
-    const top = card.getBoundingClientRect().top
-    if (top < 0) window.scrollBy({ top: top - 16, behavior: 'smooth' })
+    revealTop(card)
   }, [shownBack])
+
+  // Новая карточка читается с начала, даже если предыдущую долистали до низа
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
 
   const edit = (
     <button
@@ -174,7 +178,9 @@ function Card({
             </div>
             {entry.explanation ? (
               <div className="flex-1 py-6">
-                <p className="font-serif text-[1.5rem] leading-[1.3] text-balance whitespace-pre-wrap">{entry.title}</p>
+                <p className={`font-serif text-balance whitespace-pre-wrap ${entry.title.length > 120 ? 'text-xl leading-snug' : 'text-[1.5rem] leading-[1.3]'}`}>
+                  {entry.title}
+                </p>
                 <Explanation text={entry.explanation} className="mt-4" />
               </div>
             ) : (
@@ -195,6 +201,12 @@ function Card({
       </div>
     </div>
   )
+}
+
+// Если начало карточки ушло выше экрана, страница подкручивается к нему
+function revealTop(card: HTMLElement) {
+  const top = card.getBoundingClientRect().top
+  if (top < 0) window.scrollBy({ top: top - 16, behavior: 'smooth' })
 }
 
 function RatingButton({ accent = false, onClick, children }: { accent?: boolean; onClick: () => void; children: ReactNode }) {
