@@ -15,11 +15,16 @@ const tabs: [Tab, string][] = [
 export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [adding, setAdding] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // Открытая запись; из повторения она открывается сразу на редактирование
+  const [open, setOpen] = useState<{ id: string; editing: boolean } | null>(null)
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-      {tab === 'today' ? <Today onAdd={() => setAdding(true)} /> : <Codex onOpen={setOpenId} />}
+      {tab === 'today' ? (
+        <Today onAdd={() => setAdding(true)} onEdit={(id) => setOpen({ id, editing: true })} />
+      ) : (
+        <Codex onOpen={(id) => setOpen({ id, editing: false })} />
+      )}
 
       <nav className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl items-center justify-between bg-linear-to-t from-paper from-60% to-transparent px-5 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex rounded-full border border-line bg-card p-1 shadow-sm">
@@ -47,7 +52,7 @@ export default function App() {
       </nav>
 
       {adding && <AddSheet onClose={() => setAdding(false)} />}
-      {openId && <EntrySheet id={openId} onClose={() => setOpenId(null)} />}
+      {open && <EntrySheet key={open.id} id={open.id} initialEditing={open.editing} onClose={() => setOpen(null)} />}
       <ErrorToast />
     </div>
   )

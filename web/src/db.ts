@@ -12,7 +12,9 @@ export type Rating = 'idle' | 'useful' | 'vital' | 'violated'
 export type Entry = {
   id: string
   kind: Kind
-  text: string
+  title: string
+  // Разъяснение к заголовку, бывает длинным; пустое — разъяснения нет
+  explanation: string
   focus: boolean
   createdAt: number
   // Дней до следующего показа после оценки
@@ -56,11 +58,26 @@ db.version(1).stores({
   marks: 'id, entryId',
 })
 
-export async function addEntry(kind: Kind, text: string) {
+// Текст записи стал заголовком, к нему добавилось разъяснение
+db.version(2)
+  .stores({})
+  .upgrade((tx) =>
+    tx
+      .table('entries')
+      .toCollection()
+      .modify((entry) => {
+        entry.title = entry.text
+        entry.explanation = ''
+        delete entry.text
+      }),
+  )
+
+export async function addEntry(kind: Kind, title: string, explanation: string) {
   await db.entries.add({
     id: crypto.randomUUID(),
     kind,
-    text,
+    title,
+    explanation,
     focus: false,
     createdAt: Date.now(),
     interval: 1,
@@ -70,7 +87,7 @@ export async function addEntry(kind: Kind, text: string) {
   })
 }
 
-export async function updateEntry(id: string, changes: Partial<Pick<Entry, 'kind' | 'text' | 'focus' | 'idleStreak'>>) {
+export async function updateEntry(id: string, changes: Partial<Pick<Entry, 'kind' | 'title' | 'explanation' | 'focus' | 'idleStreak'>>) {
   await db.entries.update(id, changes)
 }
 

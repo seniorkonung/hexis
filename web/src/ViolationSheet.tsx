@@ -19,7 +19,7 @@ export function ViolationSheet({ entry, onClose }: { entry: Entry; onClose: () =
   return (
     <Sheet onClose={onClose}>
       <h2 className="font-serif text-2xl">Нарушение</h2>
-      <p className="mt-2 line-clamp-3 font-serif text-muted">{entry.text}</p>
+      <p className="mt-2 line-clamp-3 font-serif text-muted">{entry.title}</p>
 
       {lessons && lessons.length > 0 && (
         <>

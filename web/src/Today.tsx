@@ -4,7 +4,7 @@ import { addDays, formatDay, today } from './days'
 import { db, rate, type Entry, type Lesson, type Rating } from './db'
 import { pluralRu } from './plural'
 import { isDue, principleNumbers, reviewOrder } from './schedule'
-import { EntryLabel, Label, LessonView, PrimaryButton } from './ui'
+import { EntryLabel, Explanation, Label, LessonView, PrimaryButton } from './ui'
 import { ViolationSheet } from './ViolationSheet'
 
 const ratings: [Exclude<Rating, 'violated'>, string][] = [
@@ -13,7 +13,7 @@ const ratings: [Exclude<Rating, 'violated'>, string][] = [
   ['vital', 'Очень нужно'],
 ]
 
-export function Today({ onAdd }: { onAdd: () => void }) {
+export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: string) => void }) {
   const entries = useLiveQuery(() => db.entries.toArray())
   const lessons = useLiveQuery(() => db.lessons.toArray())
   const [flippedId, setFlippedId] = useState<string | null>(null)
@@ -56,6 +56,7 @@ export function Today({ onAdd }: { onAdd: () => void }) {
             lessons={currentLessons}
             flipped={flipped}
             onFlip={() => setFlippedId(flipped ? null : current.id)}
+            onEdit={() => onEdit(current.id)}
           />
           <div className="mt-5">
             {currentLessons.length > 0 && !flipped ? (
@@ -93,28 +94,54 @@ function Card({
   lessons,
   flipped,
   onFlip,
+  onEdit,
 }: {
   entry: Entry
   number: number | undefined
   lessons: Lesson[]
   flipped: boolean
   onFlip: () => void
+  onEdit: () => void
 }) {
   const canFlip = lessons.length > 0
+  const edit = (
+    <button
+      type="button"
+      aria-label="Изменить"
+      onClick={(e) => {
+        e.stopPropagation()
+        onEdit()
+      }}
+      className="-m-2 p-2 text-muted transition active:opacity-60"
+    >
+      <PencilIcon />
+    </button>
+  )
   return (
-    <div className="relative min-h-[22rem] flex-1 animate-rise perspective-[1800px]" onClick={canFlip ? onFlip : undefined}>
+    <div className="flex min-h-[22rem] flex-1 animate-rise flex-col perspective-[1800px]" onClick={canFlip ? onFlip : undefined}>
+      {/* Стороны лежат в одной ячейке сетки: высоту карточки задаёт бо́льшая из них, длинный текст листается вместе со страницей */}
       <div
-        className={`absolute inset-0 transition-transform duration-500 ease-[cubic-bezier(.3,.7,.2,1)] transform-3d ${
+        className={`grid flex-1 transition-transform duration-500 ease-[cubic-bezier(.3,.7,.2,1)] transform-3d ${
           flipped ? 'rotate-y-180' : ''
         }`}
       >
         <Face>
-          <EntryLabel entry={entry} number={number} />
-          <div className="flex flex-1 items-center py-6">
-            <p className={`font-serif whitespace-pre-wrap text-balance ${entry.text.length > 220 ? 'text-xl leading-snug' : 'text-[1.7rem] leading-[1.3]'}`}>
-              {entry.text}
-            </p>
+          <div className="flex items-center justify-between">
+            <EntryLabel entry={entry} number={number} />
+            {edit}
           </div>
+          {entry.explanation ? (
+            <div className="flex-1 py-6">
+              <p className="font-serif text-[1.5rem] leading-[1.3] text-balance whitespace-pre-wrap">{entry.title}</p>
+              <Explanation text={entry.explanation} className="mt-4" />
+            </div>
+          ) : (
+            <div className="flex flex-1 items-center py-6">
+              <p className={`font-serif whitespace-pre-wrap text-balance ${entry.title.length > 220 ? 'text-xl leading-snug' : 'text-[1.7rem] leading-[1.3]'}`}>
+                {entry.title}
+              </p>
+            </div>
+          )}
           {canFlip && (
             <p className="flex items-center gap-2 text-sm text-muted">
               <FlipIcon />
@@ -123,13 +150,16 @@ function Card({
           )}
         </Face>
         <Face back>
-          <Label>Уроки</Label>
+          <div className="flex items-center justify-between">
+            <Label>Уроки</Label>
+            {edit}
+          </div>
           <div className="flex flex-1 flex-col justify-center gap-6 py-6">
             {lessons.map((lesson) => (
               <LessonView key={lesson.id} lesson={lesson} />
             ))}
           </div>
-          <p className="line-clamp-2 font-serif text-sm text-muted">{entry.text}</p>
+          <p className="line-clamp-2 font-serif text-sm text-muted">{entry.title}</p>
         </Face>
       </div>
     </div>
@@ -139,7 +169,7 @@ function Card({
 function Face({ back = false, children }: { back?: boolean; children: ReactNode }) {
   return (
     <div
-      className={`absolute inset-0 flex flex-col overflow-y-auto rounded-[28px] border border-line bg-card p-7 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)] backface-hidden ${
+      className={`flex flex-col rounded-[28px] [grid-area:1/1] border border-line bg-card p-7 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)] backface-hidden ${
         back ? 'rotate-y-180' : ''
       }`}
     >
@@ -199,6 +229,14 @@ function FlipIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5" />
+    </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 8.5l3 3" />
     </svg>
   )
 }

@@ -5,17 +5,17 @@ import { db, deleteEntry, updateEntry, type Entry } from './db'
 import { LessonEditor, NewLesson } from './LessonEditor'
 import { pluralRu } from './plural'
 import { isSiftCandidate, principleNumbers } from './schedule'
-import { EntryLabel, Label, Sheet, TextButton } from './ui'
+import { EntryFields, EntryLabel, Explanation, Label, Sheet, TextButton } from './ui'
 import { ViolationSheet } from './ViolationSheet'
 
-export function EntrySheet({ id, onClose }: { id: string; onClose: () => void }) {
+export function EntrySheet({ id, initialEditing, onClose }: { id: string; initialEditing: boolean; onClose: () => void }) {
   const entries = useLiveQuery(() => db.entries.toArray())
   const lessons = useLiveQuery(() => db.lessons.where('entryId').equals(id).sortBy('createdAt'), [id])
   const violations = useLiveQuery(
     () => db.marks.where('entryId').equals(id).filter((m) => m.rating === 'violated').sortBy('at'),
     [id],
   )
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(initialEditing)
   const [addingLesson, setAddingLesson] = useState(false)
   const [violating, setViolating] = useState(false)
 
@@ -33,14 +33,20 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
   return (
     <>
       <Sheet onClose={onClose}>
-        <EntryLabel entry={entry} number={principleNumbers(entries!).get(entry.id)} />
+        <div className="flex items-center justify-between">
+          <EntryLabel entry={entry} number={principleNumbers(entries!).get(entry.id)} />
+          <TextButton className="-my-2 font-medium text-ink!" onClick={onClose}>
+            Готово
+          </TextButton>
+        </div>
 
         {editing ? (
           <TextEditor entry={entry} onDone={() => setEditing(false)} />
         ) : (
-          <p onClick={() => setEditing(true)} className="mt-3 font-serif text-2xl leading-[1.3] whitespace-pre-wrap">
-            {entry.text}
-          </p>
+          <div onClick={() => setEditing(true)} className="mt-3">
+            <p className="font-serif text-2xl leading-[1.3] whitespace-pre-wrap">{entry.title}</p>
+            {entry.explanation && <Explanation text={entry.explanation} className="mt-4" />}
+          </div>
         )}
 
         {isSiftCandidate(entry) && (
@@ -98,21 +104,16 @@ export function EntrySheet({ id, onClose }: { id: string; onClose: () => void })
 }
 
 function TextEditor({ entry, onDone }: { entry: Entry; onDone: () => void }) {
-  const [text, setText] = useState(entry.text)
+  const [draft, setDraft] = useState({ title: entry.title, explanation: entry.explanation })
   return (
     <div className="mt-3">
-      <textarea
-        autoFocus
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        className="field-sizing-content min-h-[3lh] w-full resize-none bg-transparent font-serif text-2xl leading-[1.3] outline-none"
-      />
+      <EntryFields {...draft} titlePlaceholder="Заголовок" onChange={setDraft} />
       <div className="flex justify-end gap-5">
         <TextButton onClick={onDone}>Отмена</TextButton>
         <TextButton
           className="font-medium text-ink!"
-          disabled={!text.trim()}
-          onClick={() => void updateEntry(entry.id, { text: text.trim() }).then(onDone)}
+          disabled={!draft.title.trim()}
+          onClick={() => void updateEntry(entry.id, { title: draft.title.trim(), explanation: draft.explanation.trim() }).then(onDone)}
         >
           Сохранить
         </TextButton>

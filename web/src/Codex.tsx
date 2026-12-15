@@ -56,7 +56,8 @@ export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
                     <span className="w-5 shrink-0 pt-0.5 text-right font-serif text-sm text-muted tabular-nums">{numbers.get(entry.id)}</span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-3 font-serif text-[17px] leading-snug whitespace-pre-wrap">{entry.text}</p>
+                    <p className="line-clamp-3 font-serif text-[17px] leading-snug whitespace-pre-wrap">{entry.title}</p>
+                    {entry.explanation && <p className="mt-1 line-clamp-2 font-serif text-[15px] leading-snug text-muted">{entry.explanation}</p>}
                     {(entry.focus || isSiftCandidate(entry) || meta.length > 0) && (
                       <p className="mt-1.5 text-[13px] text-muted">
                         {entry.focus && <span className="text-ember">в фокусе</span>}

@@ -33,6 +33,43 @@ export function EntryLabel({ entry, number }: { entry: Entry; number: number | u
   )
 }
 
+// Разъяснение к заголовку записи
+export function Explanation({ text, className = '' }: { text: string; className?: string }) {
+  return <p className={`font-serif text-[17px] leading-relaxed whitespace-pre-wrap text-ink/80 ${className}`}>{text}</p>
+}
+
+// Заголовок и необязательное разъяснение; в разъяснение вставляют длинные участки текста
+export function EntryFields({
+  title,
+  explanation,
+  titlePlaceholder,
+  onChange,
+}: {
+  title: string
+  explanation: string
+  titlePlaceholder: string
+  onChange: (value: { title: string; explanation: string }) => void
+}) {
+  return (
+    <>
+      <textarea
+        autoFocus
+        value={title}
+        placeholder={titlePlaceholder}
+        onChange={(e) => onChange({ title: e.target.value, explanation })}
+        rows={1}
+        className="field-sizing-content w-full resize-none bg-transparent font-serif text-2xl leading-[1.3] outline-none"
+      />
+      <textarea
+        value={explanation}
+        placeholder="Разъяснение — необязательно"
+        onChange={(e) => onChange({ title, explanation: e.target.value })}
+        className="field-sizing-content mt-3 min-h-[3lh] w-full resize-none bg-transparent font-serif text-[17px] leading-relaxed outline-none"
+      />
+    </>
+  )
+}
+
 export function Segmented<T extends string>({
   value,
   options,
