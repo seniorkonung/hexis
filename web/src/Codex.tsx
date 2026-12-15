@@ -1,0 +1,85 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { db, type Kind } from './db'
+import { pluralRu } from './plural'
+import { isSiftCandidate, principleNumbers } from './schedule'
+import { Segmented } from './ui'
+
+export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
+  const entries = useLiveQuery(() => db.entries.toArray())
+  const lessons = useLiveQuery(() => db.lessons.toArray())
+  const marks = useLiveQuery(() => db.marks.toArray())
+  const [kind, setKind] = useState<Kind>('principle')
+
+  if (!entries || !lessons || !marks) return null
+
+  const numbers = principleNumbers(entries)
+  const count = (k: Kind) => entries.filter((e) => e.kind === k).length
+  const shown = entries
+    .filter((e) => e.kind === kind)
+    .sort((a, b) => Number(b.focus) - Number(a.focus) || a.createdAt - b.createdAt)
+
+  return (
+    <>
+      <header className="pb-5">
+        <h1 className="font-serif text-[2rem] leading-none">Кодекс</h1>
+      </header>
+
+      <Segmented
+        value={kind}
+        onChange={setKind}
+        options={[
+          ['principle', <Tab key="p" label="Пункты" count={count('principle')} />],
+          ['insight', <Tab key="i" label="Инсайты" count={count('insight')} />],
+        ]}
+      />
+
+      {shown.length === 0 ? (
+        <p className="mx-auto mt-16 max-w-72 text-center text-muted">
+          {kind === 'principle'
+            ? 'Пунктов пока нет. Переведите сюда инсайт, доказавший пользу, или запишите пункт сразу.'
+            : 'Инсайтов нет. Сюда попадает всё новое, что вы поняли.'}
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y divide-line">
+          {shown.map((entry) => {
+            const lessonCount = lessons.filter((l) => l.entryId === entry.id).length
+            const violationCount = marks.filter((m) => m.entryId === entry.id && m.rating === 'violated').length
+            const meta = [
+              lessonCount > 0 && `${lessonCount} ${pluralRu(lessonCount, ['урок', 'урока', 'уроков'])}`,
+              violationCount > 0 && `${violationCount} ${pluralRu(violationCount, ['нарушение', 'нарушения', 'нарушений'])}`,
+            ].filter(Boolean)
+            return (
+              <li key={entry.id}>
+                <button type="button" onClick={() => onOpen(entry.id)} className="flex w-full gap-4 py-4 text-left active:opacity-60">
+                  {kind === 'principle' && (
+                    <span className="w-5 shrink-0 pt-0.5 text-right font-serif text-sm text-muted tabular-nums">{numbers.get(entry.id)}</span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-3 font-serif text-[17px] leading-snug whitespace-pre-wrap">{entry.text}</p>
+                    {(entry.focus || isSiftCandidate(entry) || meta.length > 0) && (
+                      <p className="mt-1.5 text-[13px] text-muted">
+                        {entry.focus && <span className="text-ember">в фокусе</span>}
+                        {entry.focus && meta.length > 0 && ' · '}
+                        {meta.join(' · ')}
+                        {isSiftCandidate(entry) && <span className="text-ember">{entry.focus || meta.length > 0 ? ' · ' : ''}можно отсеять</span>}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function Tab({ label, count }: { label: string; count: number }) {
+  return (
+    <>
+      {label} <span className="text-muted tabular-nums">{count}</span>
+    </>
+  )
+}

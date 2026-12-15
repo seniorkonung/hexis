@@ -12,13 +12,15 @@ export default defineConfig({
     basicSsl(),
     VitePWA({
       registerType: 'autoUpdate',
-      pwaAssets: { image: 'public/icon.svg' },
+      pwaAssets: { image: 'public/icon.svg', injectThemeColor: false },
+      // Шрифт нужен без сети: кириллица и латиница
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ico}', '**/literata-{latin,cyrillic}-opsz-*.woff2'] },
       manifest: {
         name: 'Hexis',
         short_name: 'Hexis',
         lang: 'ru',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        theme_color: '#f3efe7',
+        background_color: '#f3efe7',
       },
     }),
   ],

@@ -1,0 +1,204 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState, type ReactNode } from 'react'
+import { addDays, formatDay, today } from './days'
+import { db, rate, type Entry, type Lesson, type Rating } from './db'
+import { pluralRu } from './plural'
+import { isDue, principleNumbers, reviewOrder } from './schedule'
+import { EntryLabel, Label, LessonView, PrimaryButton } from './ui'
+import { ViolationSheet } from './ViolationSheet'
+
+const ratings: [Exclude<Rating, 'violated'>, string][] = [
+  ['idle', 'Не понадобилось'],
+  ['useful', 'Пригодилось'],
+  ['vital', 'Очень нужно'],
+]
+
+export function Today({ onAdd }: { onAdd: () => void }) {
+  const entries = useLiveQuery(() => db.entries.toArray())
+  const lessons = useLiveQuery(() => db.lessons.toArray())
+  const [flippedId, setFlippedId] = useState<string | null>(null)
+  const [violated, setViolated] = useState<Entry | null>(null)
+
+  if (!entries || !lessons) return null
+
+  const day = today()
+  const queue = entries.filter((e) => isDue(e, day)).sort(reviewOrder)
+  const done = entries.filter((e) => e.lastRated === day).length
+  const total = done + queue.length
+  const current = queue.at(0)
+  const currentLessons = current ? byCreation(lessons.filter((l) => l.entryId === current.id)) : []
+  const flipped = current !== undefined && flippedId === current.id
+
+  return (
+    <>
+      <header className="flex items-end justify-between pb-6">
+        <div>
+          <Label>{formatDay(day, { weekday: 'long' })}</Label>
+          <h1 className="mt-1 font-serif text-[2rem] leading-none">{formatDay(day, { day: 'numeric', month: 'long' })}</h1>
+        </div>
+        {total > 0 && (
+          <p className="pb-0.5 text-sm text-muted tabular-nums">
+            {done} <span className="text-line">/</span> {total}
+          </p>
+        )}
+      </header>
+
+      {entries.length === 0 ? (
+        <Empty onAdd={onAdd} />
+      ) : current === undefined ? (
+        <Done count={entries.filter((e) => isDue(e, addDays(day, 1))).length} />
+      ) : (
+        <>
+          <Card
+            key={current.id}
+            entry={current}
+            number={principleNumbers(entries).get(current.id)}
+            lessons={currentLessons}
+            flipped={flipped}
+            onFlip={() => setFlippedId(flipped ? null : current.id)}
+          />
+          <div className="mt-5">
+            {currentLessons.length > 0 && !flipped ? (
+              <PrimaryButton onClick={() => setFlippedId(current.id)}>Перевернуть</PrimaryButton>
+            ) : (
+              <>
+                <p className="mb-3 text-center text-sm text-muted">Понадобилось с прошлого раза?</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {ratings.map(([rating, label]) => (
+                    <RatingButton key={rating} onClick={() => void rate(current, rating)}>
+                      {label}
+                    </RatingButton>
+                  ))}
+                  <RatingButton accent onClick={() => setViolated(current)}>
+                    Нарушил
+                  </RatingButton>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {violated && <ViolationSheet entry={violated} onClose={() => setViolated(null)} />}
+    </>
+  )
+}
+
+const byCreation = (lessons: Lesson[]) => lessons.sort((a, b) => a.createdAt - b.createdAt)
+
+// Двусторонняя карточка: пункт на лицевой стороне, его уроки — на обратной
+function Card({
+  entry,
+  number,
+  lessons,
+  flipped,
+  onFlip,
+}: {
+  entry: Entry
+  number: number | undefined
+  lessons: Lesson[]
+  flipped: boolean
+  onFlip: () => void
+}) {
+  const canFlip = lessons.length > 0
+  return (
+    <div className="relative min-h-[22rem] flex-1 animate-rise perspective-[1800px]" onClick={canFlip ? onFlip : undefined}>
+      <div
+        className={`absolute inset-0 transition-transform duration-500 ease-[cubic-bezier(.3,.7,.2,1)] transform-3d ${
+          flipped ? 'rotate-y-180' : ''
+        }`}
+      >
+        <Face>
+          <EntryLabel entry={entry} number={number} />
+          <div className="flex flex-1 items-center py-6">
+            <p className={`font-serif whitespace-pre-wrap text-balance ${entry.text.length > 220 ? 'text-xl leading-snug' : 'text-[1.7rem] leading-[1.3]'}`}>
+              {entry.text}
+            </p>
+          </div>
+          {canFlip && (
+            <p className="flex items-center gap-2 text-sm text-muted">
+              <FlipIcon />
+              {lessons.length} {pluralRu(lessons.length, ['урок', 'урока', 'уроков'])}
+            </p>
+          )}
+        </Face>
+        <Face back>
+          <Label>Уроки</Label>
+          <div className="flex flex-1 flex-col justify-center gap-6 py-6">
+            {lessons.map((lesson) => (
+              <LessonView key={lesson.id} lesson={lesson} />
+            ))}
+          </div>
+          <p className="line-clamp-2 font-serif text-sm text-muted">{entry.text}</p>
+        </Face>
+      </div>
+    </div>
+  )
+}
+
+function Face({ back = false, children }: { back?: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={`absolute inset-0 flex flex-col overflow-y-auto rounded-[28px] border border-line bg-card p-7 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)] backface-hidden ${
+        back ? 'rotate-y-180' : ''
+      }`}
+    >
+      {children}
+    </div>
+  )
+}
+
+function RatingButton({ accent = false, onClick, children }: { accent?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-2xl border bg-card py-4 text-[15px] transition active:scale-[0.98] ${
+        accent ? 'border-ember/30 text-ember' : 'border-line'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Done({ count }: { count: number }) {
+  return (
+    <div className="flex flex-1 animate-rise flex-col items-center justify-center pb-16 text-center">
+      <Hexagon />
+      <p className="mt-6 font-serif text-[1.7rem]">На сегодня всё</p>
+      <p className="mt-2 text-muted">
+        {count === 0 ? 'Завтра повторять нечего' : `Завтра — ${count} ${pluralRu(count, ['карточка', 'карточки', 'карточек'])}`}
+      </p>
+    </div>
+  )
+}
+
+function Empty({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="flex flex-1 animate-rise flex-col items-center justify-center pb-16 text-center">
+      <Hexagon />
+      <p className="mt-6 font-serif text-[1.7rem]">Кодекс пуст</p>
+      <p className="mt-2 max-w-64 text-muted">Запишите то, что вы поняли о жизни. Повторение начнётся сегодня же.</p>
+      <button type="button" onClick={onAdd} className="mt-8 rounded-full bg-ink px-6 py-3 text-[15px] text-paper">
+        Новая запись
+      </button>
+    </div>
+  )
+}
+
+function Hexagon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-10 text-ember" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
+      <path d="M12 2.5l8.25 4.75v9.5L12 21.5l-8.25-4.75v-9.5z" />
+    </svg>
+  )
+}
+
+function FlipIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5" />
+    </svg>
+  )
+}

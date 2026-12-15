@@ -1,1 +1,50 @@
 @import "tailwindcss";
+
+@theme {
+  --font-serif: 'Literata Variable', Georgia, serif;
+
+  /* Бумага и чернила; тёмная тема ниже */
+  --color-paper: #f3efe7;
+  --color-card: #fbf9f4;
+  --color-ink: #23201c;
+  --color-muted: #8a8276;
+  --color-line: #e2dbcd;
+  --color-ember: #ad4e2b;
+
+  --animate-rise: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-slide-up: slide-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 0.2s ease-out;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+  @keyframes slide-up {
+    from { transform: translateY(100%); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #141210;
+    --color-card: #1d1a17;
+    --color-ink: #ece5d9;
+    --color-muted: #8d8579;
+    --color-line: #2e2924;
+    --color-ember: #db7a4f;
+  }
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+textarea::placeholder {
+  color: color-mix(in oklab, var(--color-muted) 55%, transparent);
+}
