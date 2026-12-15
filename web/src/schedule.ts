@@ -14,9 +14,9 @@ function nextInterval(interval: number, rating: Rating) {
     case 'idle':
       return Math.min(interval * 2, MAX_INTERVAL)
     case 'useful':
-      return interval
-    case 'vital':
       return Math.max(1, Math.floor(interval / 2))
+    // Сильный сигнал, как и нарушение: карточка нужна прямо сейчас
+    case 'vital':
     case 'violated':
       return 1
   }
