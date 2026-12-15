@@ -8,10 +8,13 @@ import { TagChip, TagStrip } from './Tags'
 import { EntryLabel, Explanation, Label, LessonView, PrimaryButton } from './ui'
 import { ViolationSheet } from './ViolationSheet'
 
-const ratings: [Exclude<Rating, 'violated'>, string][] = [
-  ['idle', 'Не понадобилось'],
-  ['useful', 'Пригодилось'],
-  ['vital', 'Очень нужно'],
+const HEXAGON = 'M12 2.5l8.25 4.75v9.5L12 21.5l-8.25-4.75v-9.5z'
+
+// Шкала пользы шестиугольниками: пустой, наполовину и целиком закрашенный
+const ratings: { rating: Exclude<Rating, 'violated'>; label: string; caption: string; fill: string | null }[] = [
+  { rating: 'idle', label: 'Не понадобилось', caption: 'нет', fill: null },
+  { rating: 'useful', label: 'Пригодилось', caption: 'да', fill: 'M3.75 12v4.75L12 21.5l8.25-4.75V12z' },
+  { rating: 'vital', label: 'Очень нужно', caption: 'очень', fill: HEXAGON },
 ]
 
 export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: string) => void }) {
@@ -85,14 +88,14 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
             ) : (
               <>
                 <p className="mb-3 text-center text-sm text-muted">Понадобилось с прошлого раза?</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {ratings.map(([rating, label]) => (
-                    <RatingButton key={rating} onClick={() => void rate(current, rating)}>
-                      {label}
+                <div className="grid grid-cols-4 gap-2">
+                  {ratings.map(({ rating, label, caption, fill }) => (
+                    <RatingButton key={rating} label={label} caption={caption} onClick={() => void rate(current, rating)}>
+                      {fill && <path d={fill} fill="currentColor" />}
                     </RatingButton>
                   ))}
-                  <RatingButton accent onClick={() => setViolated(current)}>
-                    Нарушил
+                  <RatingButton accent label="Нарушил" caption="нарушил" onClick={() => setViolated(current)}>
+                    <path d="M9 9.5l6 5M15 9.5l-6 5" />
                   </RatingButton>
                 </div>
               </>
@@ -173,7 +176,7 @@ function Card({
   )
 
   return (
-    <div className="flex min-h-[22rem] flex-1 animate-rise flex-col perspective-[1800px]" onClick={canFlip ? onFlip : undefined}>
+    <div className="flex flex-1 animate-rise flex-col perspective-[1800px]" onClick={canFlip ? onFlip : undefined}>
       <div
         ref={ref}
         className="flex flex-1 flex-col rounded-[28px] border border-line bg-card p-7 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)]"
@@ -235,16 +238,34 @@ function revealTop(card: HTMLElement) {
   if (top < 0) window.scrollBy({ top: top - 16, behavior: 'smooth' })
 }
 
-function RatingButton({ accent = false, onClick, children }: { accent?: boolean; onClick: () => void; children: ReactNode }) {
+// Кнопка оценки: шестиугольник с отметкой внутри и мелкая подпись под ним
+function RatingButton({
+  accent = false,
+  label,
+  caption,
+  onClick,
+  children,
+}: {
+  accent?: boolean
+  label: string
+  caption: string
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
+      aria-label={label}
       onClick={onClick}
-      className={`rounded-2xl border bg-card py-4 text-[15px] transition active:scale-[0.98] ${
+      className={`flex flex-col items-center gap-1 rounded-2xl border bg-card pt-2.5 pb-2 transition active:scale-[0.96] ${
         accent ? 'border-ember/30 text-ember' : 'border-line'
       }`}
     >
-      {children}
+      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
+        <path d={HEXAGON} />
+        {children}
+      </svg>
+      <span className={`text-[11px] ${accent ? '' : 'text-muted'}`}>{caption}</span>
     </button>
   )
 }
@@ -282,7 +303,7 @@ function Empty({ onAdd }: { onAdd: () => void }) {
 function Hexagon() {
   return (
     <svg viewBox="0 0 24 24" className="size-10 text-ember" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
-      <path d="M12 2.5l8.25 4.75v9.5L12 21.5l-8.25-4.75v-9.5z" />
+      <path d={HEXAGON} />
     </svg>
   )
 }
