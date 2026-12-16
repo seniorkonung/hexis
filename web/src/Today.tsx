@@ -33,10 +33,8 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
   // Необязательная отметка памяти к текущей карточке; применяется вместе с оценкой пользы
   const [memoryMark, setMemoryMark] = useState<{ id: string; mark: MemoryMark } | null>(null)
   const [violation, setViolation] = useState<{ entry: Entry; replaced?: Mark } | null>(null)
-  // Пройденная сегодня карточка, к которой вернулись; null — первая непройденная
-  const [backId, setBackId] = useState<string | null>(null)
-  // Пропущенные без оценки уходят в конец очереди и ждут там
-  const [skipped, setSkipped] = useState<string[]>([])
+  // Карточка, на которой стоит стопка; null — первая непройденная, а если их нет — экран «На сегодня всё»
+  const [positionId, setPositionId] = useState<string | null>(null)
   const [deck, setDeck] = useState<HTMLDivElement | null>(null)
 
   const day = today()
@@ -48,33 +46,38 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
     .sort((a, b) => lastMark.get(a.id)!.at - lastMark.get(b.id)!.at)
   const due = (entries ?? []).filter((e) => isDue(e, day))
   const visible = due.filter((e) => passesTagFilter(e, disabledTags ?? [])).sort(reviewOrder)
-  const queue = [
-    ...visible.filter((e) => !skipped.includes(e.id)),
-    ...skipped.flatMap((id) => visible.filter((e) => e.id === id)),
-  ]
-  const backIndex = backId === null ? -1 : rated.findIndex((e) => e.id === backId)
-  const current: Entry | undefined = backIndex >= 0 ? rated[backIndex] : queue[0]
-  const currentMark = backIndex >= 0 ? lastMark.get(current!.id) : undefined
+  const queue = visible
+  // Стопка — лента без перестановок: оценённые сегодня, затем непройденные по важности
+  const stack = [...rated, ...queue]
+  const found = positionId === null ? -1 : stack.findIndex((e) => e.id === positionId)
+  // −1 — экран «На сегодня всё»
+  const index = found >= 0 ? found : queue.length > 0 ? rated.length : -1
+  const current: Entry | undefined = stack[index]
+  const currentMark = index >= 0 && index < rated.length ? lastMark.get(current!.id) : undefined
+  // Непройденная карточка после текущей; дальше пусто — по кругу к пропущенным, совсем пусто — «На сегодня всё»
+  const following = () => {
+    const i = index - rated.length
+    return queue[i + 1] ?? (i > 0 ? queue[0] : undefined)
+  }
 
-  const canPrev = backIndex >= 0 ? backIndex > 0 : rated.length > 0
-  const canNext = backIndex >= 0 || queue.length > 1
+  const canPrev = index !== 0 && stack.length > 0
+  const canNext = index >= 0 && (index < stack.length - 1 || queue.length === 0 || queue.length > 1)
   const go = (direction: SwipeDirection) => {
     if (direction === 'prev') {
       if (!canPrev) return false
-      setBackId(rated[backIndex >= 0 ? backIndex - 1 : rated.length - 1].id)
+      setPositionId(stack[index >= 0 ? index - 1 : stack.length - 1].id)
     } else {
       if (!canNext) return false
-      if (backIndex >= 0) setBackId(rated[backIndex + 1]?.id ?? null)
-      else setSkipped((s) => [...s.filter((id) => id !== current!.id), current!.id])
+      setPositionId(stack[index + 1]?.id ?? queue[0]?.id ?? null)
     }
     return true
   }
   useHorizontalSwipe(deck, go)
+  // Оценённая карточка уходит к пройденным, стопка переходит к следующей непройденной
+  const advance = () => setPositionId(following()?.id ?? null)
 
   if (!entries || !lessons || !marks || !disabledTags) return null
 
-  const done = rated.length
-  const total = done + queue.length
   const currentLessons = current ? byCreation(lessons.filter((l) => l.entryId === current.id)) : []
   const flipped = current !== undefined && flippedId === current.id
   // У пройденной карточки отмечено то, что поставлено; у непройденной — выбранное сейчас
@@ -84,6 +87,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
 
   const chooseRating = (rating: Exclude<Rating, 'violated'>) => {
     if (!current || currentMark?.rating === rating) return
+    if (!currentMark) advance()
     void rate(current, rating, memory, undefined, currentMark)
   }
   const chooseMemory = (mark: MemoryMark) => {
@@ -100,11 +104,11 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
           <Label>{formatDay(day, { weekday: 'long' })}</Label>
           <h1 className="mt-1 font-serif text-[2rem] leading-none">{formatDay(day, { day: 'numeric', month: 'long' })}</h1>
         </div>
-        {total > 0 && (
+        {stack.length > 0 && (
           <div className="-mr-2 flex items-center text-sm text-muted tabular-nums">
             <Step direction="prev" disabled={!canPrev} onClick={() => go('prev')} />
             <span>
-              {backIndex >= 0 ? backIndex + 1 : done} <span className="text-line">/</span> {total}
+              {index >= 0 ? index + 1 : stack.length} <span className="text-line">/</span> {stack.length}
             </span>
             <Step direction="next" disabled={!canNext} onClick={() => go('next')} />
           </div>
@@ -133,7 +137,7 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
           <Done
             tomorrow={entries.filter((e) => isDue(e, addDays(day, 1)) && passesTagFilter(e, disabledTags)).length}
             hidden={due.length - visible.length}
-            onBack={rated.length > 0 ? () => go('prev') : undefined}
+            onBack={stack.length > 0 ? () => go('prev') : undefined}
           />
         ) : (
           <Card
@@ -201,7 +205,14 @@ export function Today({ onAdd, onEdit }: { onAdd: () => void; onEdit: (id: strin
         </div>
       )}
 
-      {violation && <ViolationSheet entry={violation.entry} replaced={violation.replaced} onClose={() => setViolation(null)} />}
+      {violation && (
+        <ViolationSheet
+          entry={violation.entry}
+          replaced={violation.replaced}
+          onRated={violation.replaced ? undefined : advance}
+          onClose={() => setViolation(null)}
+        />
+      )}
     </>
   )
 }

@@ -7,8 +7,18 @@ import { Label, LessonFields, PrimaryButton, Sheet } from './ui'
 import { isLessonComplete, isLessonEmpty, trimLesson } from './lessons'
 
 // Отметка нарушения: прежние уроки на виду, чтобы переписать нарушенный, а не плодить новый
-// replaced — оценка, которую нарушение исправляет
-export function ViolationSheet({ entry, replaced, onClose }: { entry: Entry; replaced?: Mark; onClose: () => void }) {
+// replaced — оценка, которую нарушение исправляет; onRated — нарушение отмечено
+export function ViolationSheet({
+  entry,
+  replaced,
+  onRated,
+  onClose,
+}: {
+  entry: Entry
+  replaced?: Mark
+  onRated?: () => void
+  onClose: () => void
+}) {
   const lessons = useLiveQuery(() => db.lessons.where('entryId').equals(entry.id).sortBy('createdAt'), [entry.id])
   const [lesson, setLesson] = useState<LessonText>({ if: '', then: '' })
   const empty = isLessonEmpty(lesson)
@@ -17,6 +27,7 @@ export function ViolationSheet({ entry, replaced, onClose }: { entry: Entry; rep
   // Переписанные прежние уроки сохраняются вместе с отметкой
   const submit = async () => {
     await commit()
+    onRated?.()
     await rate(entry, 'violated', null, empty ? undefined : trimLesson(lesson), replaced)
     onClose()
   }
