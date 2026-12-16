@@ -2,8 +2,8 @@ import Dexie, { type EntityTable } from 'dexie'
 import { today } from './days'
 import { schedule } from './schedule'
 
-// Инсайт — новая, ещё не проверенная жизнью запись; доказавший пользу инсайт пользователь переводит в пункт кодекса
-export type Kind = 'insight' | 'principle'
+// Наставление — новая, ещё не проверенная жизнью запись; доказавшее пользу наставление пользователь переводит в пункт кодекса
+export type Kind = 'precept' | 'principle'
 
 // Оценка карточки: насколько она понадобилась в жизни с прошлого показа.
 // Нарушение — ситуация для пункта была, а пользователь поступил вопреки ему
@@ -110,6 +110,18 @@ db.version(4)
       .toCollection()
       .modify((entry) => {
         entry.memory = 0
+      }),
+  )
+
+// Инсайты переименованы в наставления
+db.version(5)
+  .stores({})
+  .upgrade((tx) =>
+    tx
+      .table('entries')
+      .toCollection()
+      .modify((entry) => {
+        if (entry.kind === 'insight') entry.kind = 'precept'
       }),
   )
 

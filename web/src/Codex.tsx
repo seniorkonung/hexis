@@ -38,7 +38,7 @@ export function Codex({ onEdit }: { onEdit: (id: string) => void }) {
         onChange={setKind}
         options={[
           ['principle', <Tab key="p" label="Пункты" count={count('principle')} />],
-          ['insight', <Tab key="i" label="Инсайты" count={count('insight')} />],
+          ['precept', <Tab key="i" label="Наставления" count={count('precept')} />],
         ]}
       />
 
@@ -60,10 +60,10 @@ export function Codex({ onEdit }: { onEdit: (id: string) => void }) {
       {shown.length === 0 ? (
         <p className="mx-auto mt-16 max-w-72 text-center text-muted">
           {selected !== null
-            ? `${kind === 'principle' ? 'Пунктов' : 'Инсайтов'} с тегом «${selected}» нет.`
+            ? `${kind === 'principle' ? 'Пунктов' : 'Наставлений'} с тегом «${selected}» нет.`
             : kind === 'principle'
-            ? 'Пунктов пока нет. Переведите сюда инсайт, доказавший пользу, или запишите пункт сразу.'
-            : 'Инсайтов нет. Сюда попадает всё новое, что вы поняли.'}
+            ? 'Пунктов пока нет. Переведите сюда наставление, доказавшее пользу, или запишите пункт сразу.'
+            : 'Наставлений нет. Сюда попадает всё новое, что вы поняли.'}
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-line">

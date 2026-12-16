@@ -99,11 +99,11 @@ export function Label({ children, className = '' }: { children: ReactNode; class
   return <p className={`text-[11px] font-medium tracking-[0.16em] text-muted uppercase ${className}`}>{children}</p>
 }
 
-// «Пункт 4» или «Инсайт», с пометкой фокуса
+// «Пункт 4» или «Наставление», с пометкой фокуса
 export function EntryLabel({ entry, number }: { entry: Entry; number: number | undefined }) {
   return (
     <Label>
-      {entry.kind === 'principle' ? `Пункт ${number}` : 'Инсайт'}
+      {entry.kind === 'principle' ? `Пункт ${number}` : 'Наставление'}
       {entry.focus && <span className="text-ember"> · в фокусе</span>}
     </Label>
   )

@@ -4,7 +4,7 @@ import { TagPicker } from './Tags'
 import { EntryFields, PrimaryButton, Segmented, Sheet } from './ui'
 
 export function AddSheet({ onClose }: { onClose: () => void }) {
-  const [kind, setKind] = useState<Kind>('insight')
+  const [kind, setKind] = useState<Kind>('precept')
   const [draft, setDraft] = useState({ title: '', explanation: '' })
   const [tags, setTags] = useState<string[]>([])
 
@@ -19,12 +19,12 @@ export function AddSheet({ onClose }: { onClose: () => void }) {
         value={kind}
         onChange={setKind}
         options={[
-          ['insight', 'Инсайт'],
+          ['precept', 'Наставление'],
           ['principle', 'Пункт кодекса'],
         ]}
       />
       <div className="mt-6">
-        <EntryFields {...draft} titlePlaceholder={kind === 'insight' ? 'Что вы поняли?' : 'Как вы живёте и поступаете?'} onChange={setDraft} />
+        <EntryFields {...draft} titlePlaceholder={kind === 'precept' ? 'Что вы поняли?' : 'Как вы живёте и поступаете?'} onChange={setDraft} />
       </div>
       <div className="mt-4">
         <TagPicker value={tags} onChange={setTags} />

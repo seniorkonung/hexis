@@ -73,7 +73,7 @@ export function EntrySheet({ id, initialEditing, onClose }: { id: string; initia
               {entry.focus ? 'В фокусе' : 'В фокус'}
             </Chip>
             <Chip onClick={() => setViolating(true)}>Нарушил</Chip>
-            {entry.kind === 'insight' && <Chip onClick={() => void updateEntry(entry.id, { kind: 'principle' })}>В кодекс</Chip>}
+            {entry.kind === 'precept' && <Chip onClick={() => void updateEntry(entry.id, { kind: 'principle' })}>В кодекс</Chip>}
           </div>
 
           <Label className="mt-9 mb-4">Уроки</Label>
