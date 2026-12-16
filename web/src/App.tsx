@@ -15,7 +15,7 @@ const tabs: [Tab, string][] = [
 export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [adding, setAdding] = useState(false)
-  // Открытая запись; из повторения она открывается сразу на редактирование
+  // Запись, открытая карандашом с карточки, — сразу на редактирование
   const [open, setOpen] = useState<{ id: string; editing: boolean } | null>(null)
 
   return (
@@ -23,7 +23,7 @@ export default function App() {
       {tab === 'today' ? (
         <Today onAdd={() => setAdding(true)} onEdit={(id) => setOpen({ id, editing: true })} />
       ) : (
-        <Codex onOpen={(id) => setOpen({ id, editing: false })} />
+        <Codex onEdit={(id) => setOpen({ id, editing: true })} />
       )}
 
       <nav className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl items-center justify-between bg-linear-to-t from-paper from-60% to-transparent px-5 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">

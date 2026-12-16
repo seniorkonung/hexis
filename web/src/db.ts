@@ -44,12 +44,17 @@ export type Lesson = {
 }
 
 // Оценка в истории карточки
+// Поля расписания записи, которые меняет оценка
+export type Schedule = Pick<Entry, 'interval' | 'memory' | 'due' | 'idleStreak' | 'lastRated'>
+
 export type Mark = {
   id: string
   entryId: string
   rating: Rating
   memory: MemoryMark | null
   at: number
+  // Расписание до оценки: по нему оценку можно исправить. У оценок до исправления его нет
+  before?: Schedule
 }
 
 // Теги, выключенные для повторения; новый тег включён
@@ -137,11 +142,21 @@ export async function deleteEntry(id: string) {
   })
 }
 
-// Оценка переносит следующий показ; к нарушению можно сразу записать урок
-export async function rate(entry: Entry, rating: Rating, memory: MemoryMark | null, lesson?: LessonText) {
+// Оценка переносит следующий показ; к нарушению можно сразу записать урок.
+// Исправленная оценка заменяет прежнюю: расписание считается так, будто прежней не было
+export async function rate(entry: Entry, rating: Rating, memory: MemoryMark | null, lesson?: LessonText, replaced?: Mark) {
+  const before: Schedule = replaced?.before ?? {
+    interval: entry.interval,
+    memory: entry.memory,
+    due: entry.due,
+    idleStreak: entry.idleStreak,
+    lastRated: entry.lastRated,
+  }
   await db.transaction('rw', db.entries, db.marks, db.lessons, async () => {
-    await db.entries.update(entry.id, schedule(entry, rating, memory, today()))
-    await db.marks.add({ id: crypto.randomUUID(), entryId: entry.id, rating, memory, at: Date.now() })
+    await db.entries.update(entry.id, schedule({ ...entry, ...before }, rating, memory, today()))
+    if (replaced) await db.marks.delete(replaced.id)
+    // Исправленная оценка остаётся на месте прежней в порядке пройденных
+    await db.marks.add({ id: crypto.randomUUID(), entryId: entry.id, rating, memory, at: replaced?.at ?? Date.now(), before })
     if (lesson) await addLesson(entry.id, lesson)
   })
 }

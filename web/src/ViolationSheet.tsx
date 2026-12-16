@@ -1,13 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { db, rate, type Entry, type LessonText } from './db'
+import { db, rate, type Entry, type LessonText, type Mark } from './db'
 import { DraftsContext, useDrafts } from './drafts'
 import { LessonEditor } from './LessonEditor'
 import { Label, LessonFields, PrimaryButton, Sheet } from './ui'
 import { isLessonComplete, isLessonEmpty, trimLesson } from './lessons'
 
 // Отметка нарушения: прежние уроки на виду, чтобы переписать нарушенный, а не плодить новый
-export function ViolationSheet({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+// replaced — оценка, которую нарушение исправляет
+export function ViolationSheet({ entry, replaced, onClose }: { entry: Entry; replaced?: Mark; onClose: () => void }) {
   const lessons = useLiveQuery(() => db.lessons.where('entryId').equals(entry.id).sortBy('createdAt'), [entry.id])
   const [lesson, setLesson] = useState<LessonText>({ if: '', then: '' })
   const empty = isLessonEmpty(lesson)
@@ -16,7 +17,7 @@ export function ViolationSheet({ entry, onClose }: { entry: Entry; onClose: () =
   // Переписанные прежние уроки сохраняются вместе с отметкой
   const submit = async () => {
     await commit()
-    await rate(entry, 'violated', null, empty ? undefined : trimLesson(lesson))
+    await rate(entry, 'violated', null, empty ? undefined : trimLesson(lesson), replaced)
     onClose()
   }
 

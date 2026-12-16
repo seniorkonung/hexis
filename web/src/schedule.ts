@@ -1,5 +1,5 @@
 import { addDays } from './days'
-import type { Entry, MemoryMark, Rating } from './db'
+import type { Entry, MemoryMark, Rating, Schedule } from './db'
 
 // Потолок интервала по пользе: даже ненужная карточка возвращается хотя бы раз в месяц,
 // чтобы редкие, но важные пункты не пропадали
@@ -45,7 +45,7 @@ export function schedule(
   rating: Rating,
   mark: MemoryMark | null,
   day: string,
-): Pick<Entry, 'interval' | 'memory' | 'due' | 'idleStreak' | 'lastRated'> {
+): Schedule {
   const interval = nextInterval(entry.interval, rating)
   const memory = nextMemory(entry.memory, rating, mark)
   return {

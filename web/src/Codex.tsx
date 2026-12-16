@@ -3,15 +3,17 @@ import { useState } from 'react'
 import { allTags, db, type Kind } from './db'
 import { pluralRu } from './plural'
 import { isSiftCandidate, principleNumbers } from './schedule'
+import { Reader } from './Reader'
 import { TagChip, TagStrip } from './Tags'
 import { Segmented } from './ui'
 
-export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
+export function Codex({ onEdit }: { onEdit: (id: string) => void }) {
   const entries = useLiveQuery(() => db.entries.toArray())
   const lessons = useLiveQuery(() => db.lessons.toArray())
   const marks = useLiveQuery(() => db.marks.toArray())
   const [kind, setKind] = useState<Kind>('principle')
   const [tag, setTag] = useState<string | null>(null)
+  const [readingId, setReadingId] = useState<string | null>(null)
 
   if (!entries || !lessons || !marks) return null
 
@@ -75,7 +77,7 @@ export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
             ].filter(Boolean)
             return (
               <li key={entry.id}>
-                <button type="button" onClick={() => onOpen(entry.id)} className="flex w-full gap-4 py-4 text-left active:opacity-60">
+                <button type="button" onClick={() => setReadingId(entry.id)} className="flex w-full gap-4 py-4 text-left active:opacity-60">
                   {kind === 'principle' && (
                     <span className="w-5 shrink-0 pt-0.5 text-right font-serif text-sm text-muted tabular-nums">{numbers.get(entry.id)}</span>
                   )}
@@ -97,6 +99,8 @@ export function Codex({ onOpen }: { onOpen: (id: string) => void }) {
           })}
         </ul>
       )}
+
+      {readingId && <Reader list={shown} startId={readingId} onEdit={onEdit} onClose={() => setReadingId(null)} />}
     </>
   )
 }

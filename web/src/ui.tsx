@@ -259,3 +259,20 @@ function AutoTextarea({ className = '', ...props }: TextareaHTMLAttributes<HTMLT
 
   return <textarea rows={1} {...props} ref={ref} className={`resize-none overflow-hidden ${className}`} />
 }
+
+// Шаг по стопке: назад к пройденным или вперёд, пропуская без оценки
+export function Step({ direction, disabled, onClick }: { direction: 'prev' | 'next'; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={direction === 'prev' ? 'Предыдущая карточка' : 'Следующая карточка'}
+      disabled={disabled}
+      onClick={onClick}
+      className="p-2 transition active:opacity-60 disabled:opacity-25"
+    >
+      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d={direction === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+      </svg>
+    </button>
+  )
+}
