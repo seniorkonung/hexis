@@ -12,6 +12,9 @@ dependencies:
     - git: seniorkonung/agent-skills
       ref: main
       path: profiles/engineering
+    - git: seniorkonung/agent-skills
+      ref: main
+      path: profiles/openspec
     - git: Fission-AI/OpenSpec
       ref: v2.0.0
       path: skills/openspec-update-change
