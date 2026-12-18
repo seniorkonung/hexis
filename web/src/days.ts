@@ -9,10 +9,9 @@ function parseDay(day: string) {
   return new Date(y, m - 1, d)
 }
 
-export function today() {
-  const now = new Date()
-  return isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getHours() < DAY_START_HOUR ? 1 : 0)))
-}
+export const dayOf = (at: Date) => isoDay(new Date(at.getFullYear(), at.getMonth(), at.getDate() - (at.getHours() < DAY_START_HOUR ? 1 : 0)))
+
+export const today = () => dayOf(new Date())
 
 export function addDays(day: string, days: number) {
   const d = parseDay(day)

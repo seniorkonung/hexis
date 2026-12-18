@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type ReactNode } from 'react'
 import { Deadline } from './Deck'
 import { addDays, formatDay, today } from './days'
-import { close, db, defer, deleteCommitment, isDeferred, isInToday, isOpen, reopen, resume, updateCommitment, type Commitment, type Step } from './db'
+import { close, db, defer, deleteCommitment, isDeferred, isInToday, isOpen, reopen, resume, setStepDone, updateCommitment, type Commitment, type Step } from './db'
 import { TagPicker } from './Tags'
 import { AutoTextarea, EntryFields, Explanation, Label, PrimaryButton, Sheet, TextButton } from './ui'
 
@@ -121,7 +121,7 @@ function Steps({ commitment: c }: { commitment: Commitment }) {
           <button
             type="button"
             aria-label={s.done ? 'Шаг не сделан' : 'Шаг сделан'}
-            onClick={() => save(c.steps.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)))}
+            onClick={() => void setStepDone(c.id, s.id, !s.done)}
             className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${s.done ? 'border-ink bg-ink text-paper' : 'border-line'}`}
           >
             {s.done && (

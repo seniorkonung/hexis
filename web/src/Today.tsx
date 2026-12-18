@@ -1,14 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { Days } from './Days'
 import { CommitmentCard, DeckCounter } from './Deck'
 import { useDeck } from './useDeck'
 import { formatDay, today } from './days'
-import { byRank, close, completeStep, currentStep, db, isInToday, markDoneToday } from './db'
+import { byRank, close, currentStep, db, isInToday, markDoneToday, setStepDone } from './db'
 import { pluralRu } from './plural'
 import { EmptyState, Label, PrimaryButton, SecondaryButton } from './ui'
 
 // Выбранное на день, в порядке важности
 export function Today({ onAdd, onChoose, onEdit }: { onAdd: () => void; onChoose: () => void; onEdit: (id: string) => void }) {
   const all = useLiveQuery(() => db.commitments.toArray())
+  const [showDays, setShowDays] = useState(false)
   const day = today()
   const deck = useDeck((all ?? []).filter((c) => isInToday(c, day)).sort(byRank))
 
@@ -21,10 +24,16 @@ export function Today({ onAdd, onChoose, onEdit }: { onAdd: () => void; onChoose
   return (
     <>
       <header className="flex items-end justify-between pb-6">
-        <div>
+        {/* Дата открывает прошедшие дни */}
+        <button type="button" onClick={() => setShowDays(true)} className="text-left active:opacity-60">
           <Label>{formatDay(day, { weekday: 'long' })}</Label>
-          <h1 className="mt-1 font-serif text-[2rem] leading-none">{formatDay(day, { day: 'numeric', month: 'long' })}</h1>
-        </div>
+          <h1 className="mt-1 flex items-center gap-1.5 font-serif text-[2rem] leading-none">
+            {formatDay(day, { day: 'numeric', month: 'long' })}
+            <svg viewBox="0 0 24 24" className="size-4 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </h1>
+        </button>
         <DeckCounter deck={deck} />
       </header>
 
@@ -47,11 +56,13 @@ export function Today({ onAdd, onChoose, onEdit }: { onAdd: () => void; onChoose
       {current && (
         <div className="mt-5 grid grid-cols-2 gap-2">
           <SecondaryButton onClick={() => void markDoneToday(current.id)}>Сделал сегодня</SecondaryButton>
-          <PrimaryButton onClick={() => void (step ? completeStep(current, step.id) : close(current.id))}>
+          <PrimaryButton onClick={() => void (step ? setStepDone(current.id, step.id, true) : close(current.id))}>
             {step ? 'Шаг сделан' : 'Закрыть'}
           </PrimaryButton>
         </div>
       )}
+
+      {showDays && <Days onClose={() => setShowDays(false)} />}
     </>
   )
 }
