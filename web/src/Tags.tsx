@@ -21,9 +21,9 @@ export function TagStrip({ children }: { children: ReactNode }) {
   return <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">{children}</div>
 }
 
-// Выбор тегов записи: существующие переключаются нажатием, новый вводится тут же
+// Выбор тегов обязательства: существующие переключаются нажатием, новый вводится тут же
 export function TagPicker({ value, onChange }: { value: string[]; onChange: (tags: string[]) => void }) {
-  const existing = useLiveQuery(() => db.entries.toArray().then(allTags))
+  const existing = useLiveQuery(() => db.commitments.toArray().then(allTags))
   const [draft, setDraft] = useState<string | null>(null)
 
   const options = [...new Set([...(existing ?? []), ...value])]

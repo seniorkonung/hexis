@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject, type TextareaHTMLAttributes } from 'react'
-import type { Entry, LessonText } from './db'
 
 // Нижняя панель на подложке; нажатие на подложку закрывает её. Вложенную панель рисуют рядом, а не внутри:
 // нажатие на её подложку не должно закрывать и эту
@@ -99,22 +98,12 @@ export function Label({ children, className = '' }: { children: ReactNode; class
   return <p className={`text-[11px] font-medium tracking-[0.16em] text-muted uppercase ${className}`}>{children}</p>
 }
 
-// «Пункт 4» или «Наставление», с пометкой фокуса
-export function EntryLabel({ entry, number }: { entry: Entry; number: number | undefined }) {
-  return (
-    <Label>
-      {entry.kind === 'principle' ? `Пункт ${number}` : 'Наставление'}
-      {entry.focus && <span className="text-ember"> · в фокусе</span>}
-    </Label>
-  )
-}
-
-// Разъяснение к заголовку записи
+// Подробности к заголовку обязательства
 export function Explanation({ text, className = '' }: { text: string; className?: string }) {
   return <p className={`font-serif text-[17px] leading-relaxed whitespace-pre-wrap text-ink/80 ${className}`}>{text}</p>
 }
 
-// Заголовок и необязательное разъяснение; в разъяснение вставляют длинные участки текста
+// Заголовок и необязательные подробности; в подробности вставляют длинные участки текста
 export function EntryFields({
   title,
   explanation,
@@ -137,7 +126,7 @@ export function EntryFields({
       />
       <AutoTextarea
         value={explanation}
-        placeholder="Разъяснение — необязательно"
+        placeholder="Подробности — необязательно"
         onChange={(e) => onChange({ title, explanation: e.target.value })}
         className="mt-3 min-h-[3lh] w-full bg-transparent font-serif text-[17px] leading-relaxed outline-none"
       />
@@ -184,6 +173,18 @@ export function PrimaryButton({ children, ...props }: ButtonHTMLAttributes<HTMLB
   )
 }
 
+export function SecondaryButton({ children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className="w-full rounded-2xl border border-line bg-card py-4 text-[15px] font-medium transition active:scale-[0.99] disabled:opacity-30"
+    >
+      {children}
+    </button>
+  )
+}
+
 export function TextButton({ children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" {...props} className={`py-2 text-sm text-muted transition active:opacity-60 disabled:opacity-30 ${className}`}>
@@ -192,51 +193,9 @@ export function TextButton({ children, className = '', ...props }: ButtonHTMLAtt
   )
 }
 
-// Урок «если — то» для чтения
-export function LessonView({ lesson, onClick }: { lesson: LessonText; onClick?: () => void }) {
-  return (
-    <div onClick={onClick} className={`space-y-1.5 font-serif text-[17px] leading-snug ${onClick ? 'cursor-pointer' : ''}`}>
-      <p>
-        <Keyword>Если</Keyword> {lesson.if}
-      </p>
-      <p>
-        <Keyword>то</Keyword> {lesson.then}
-      </p>
-    </div>
-  )
-}
-
-function Keyword({ children }: { children: ReactNode }) {
-  return <span className="mr-1 font-sans text-[11px] font-medium tracking-[0.16em] text-ember uppercase">{children}</span>
-}
-
-
-export function LessonFields({ value, onChange }: { value: LessonText; onChange: (value: LessonText) => void }) {
-  return (
-    <div className="divide-y divide-line rounded-2xl border border-line">
-      <LessonField keyword="Если" placeholder="случается…" value={value.if} onChange={(v) => onChange({ ...value, if: v })} />
-      <LessonField keyword="То" placeholder="я поступаю…" value={value.then} onChange={(v) => onChange({ ...value, then: v })} />
-    </div>
-  )
-}
-
-function LessonField({ keyword, placeholder, value, onChange }: { keyword: string; placeholder: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="flex items-baseline gap-3 px-4 py-3">
-      <Keyword>{keyword}</Keyword>
-      <AutoTextarea
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-h-[2lh] flex-1 bg-transparent font-serif text-[17px] leading-snug outline-none"
-      />
-    </label>
-  )
-}
-
 // Поле, которое растёт по тексту без прокрутки. Высота пересчитывается при вводе,
 // при смене ширины и после загрузки шрифта: все три меняют число строк
-function AutoTextarea({ className = '', ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function AutoTextarea({ className = '', ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const ref = useRef<HTMLTextAreaElement>(null)
 
   useLayoutEffect(() => {
@@ -260,8 +219,8 @@ function AutoTextarea({ className = '', ...props }: TextareaHTMLAttributes<HTMLT
   return <textarea rows={1} {...props} ref={ref} className={`resize-none overflow-hidden ${className}`} />
 }
 
-// Шаг по стопке: назад к пройденным или вперёд, пропуская без оценки
-export function Step({ direction, disabled, onClick }: { direction: 'prev' | 'next'; disabled: boolean; onClick: () => void }) {
+// Шаг по стопке назад или вперёд
+export function DeckStep({ direction, disabled, onClick }: { direction: 'prev' | 'next'; disabled: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -274,5 +233,31 @@ export function Step({ direction, disabled, onClick }: { direction: 'prev' | 'ne
         <path d={direction === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
       </svg>
     </button>
+  )
+}
+
+export const HEXAGON = 'M12 2.5l8.25 4.75v9.5L12 21.5l-8.25-4.75v-9.5z'
+
+export function Hexagon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-10 text-ember" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
+      <path d={HEXAGON} />
+    </svg>
+  )
+}
+
+// Пустая стопка: значок, заголовок, пояснение и необязательная кнопка
+export function EmptyState({ title, text, action }: { title: string; text?: string; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="flex flex-1 animate-rise flex-col items-center justify-center pb-16 text-center">
+      <Hexagon />
+      <p className="mt-6 font-serif text-[1.7rem]">{title}</p>
+      {text && <p className="mt-2 max-w-72 text-muted">{text}</p>}
+      {action && (
+        <button type="button" onClick={action.onClick} className="mt-8 rounded-full bg-ink px-6 py-3 text-[15px] text-paper">
+          {action.label}
+        </button>
+      )}
+    </div>
   )
 }

@@ -1,29 +1,35 @@
 import { useState } from 'react'
 import { AddSheet } from './AddSheet'
-import { Codex } from './Codex'
-import { EntrySheet } from './EntrySheet'
+import { All } from './All'
+import { Choose } from './Choose'
+import { CommitmentSheet } from './CommitmentSheet'
 import { ErrorToast } from './ErrorToast'
+import { Ranker } from './Ranker'
 import { Today } from './Today'
 
-type Tab = 'today' | 'codex'
+type Tab = 'today' | 'choose' | 'all'
 
 const tabs: [Tab, string][] = [
   ['today', 'Сегодня'],
-  ['codex', 'Кодекс'],
+  ['choose', 'Выбор'],
+  ['all', 'Все'],
 ]
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [adding, setAdding] = useState(false)
-  // Запись, открытая карандашом с карточки, — сразу на редактирование
-  const [open, setOpen] = useState<{ id: string; editing: boolean } | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  // Обязательство, которому ищут место в общем порядке
+  const [rankingId, setRankingId] = useState<string | null>(null)
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
       {tab === 'today' ? (
-        <Today onAdd={() => setAdding(true)} onEdit={(id) => setOpen({ id, editing: true })} />
+        <Today onAdd={() => setAdding(true)} onChoose={() => setTab('choose')} onEdit={setOpenId} />
+      ) : tab === 'choose' ? (
+        <Choose onEdit={setOpenId} />
       ) : (
-        <Codex onEdit={(id) => setOpen({ id, editing: true })} />
+        <All onOpen={setOpenId} />
       )}
 
       <nav className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl items-center justify-between bg-linear-to-t from-paper from-60% to-transparent px-5 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -41,7 +47,7 @@ export default function App() {
         </div>
         <button
           type="button"
-          aria-label="Новая запись"
+          aria-label="Новое обязательство"
           onClick={() => setAdding(true)}
           className="grid size-13 place-items-center rounded-full bg-ink text-paper shadow-lg transition active:scale-95"
         >
@@ -51,8 +57,17 @@ export default function App() {
         </button>
       </nav>
 
-      {adding && <AddSheet onClose={() => setAdding(false)} />}
-      {open && <EntrySheet key={open.id} id={open.id} initialEditing={open.editing} onClose={() => setOpen(null)} />}
+      {adding && (
+        <AddSheet
+          onAdded={(id) => {
+            setAdding(false)
+            setRankingId(id)
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {openId && <CommitmentSheet key={openId} id={openId} onRank={() => setRankingId(openId)} onClose={() => setOpenId(null)} />}
+      {rankingId && <Ranker key={rankingId} id={rankingId} onClose={() => setRankingId(null)} />}
       <ErrorToast />
     </div>
   )
