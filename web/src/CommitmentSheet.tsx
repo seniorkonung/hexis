@@ -1,21 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type ReactNode } from 'react'
-import { Deadline } from './Deck'
+import { Deadline, Unlocks } from './Deck'
 import { addDays, formatDay, today } from './days'
-import { close, db, defer, deleteCommitment, isDeferred, isInToday, isOpen, levelLabel, reopen, resume, setStepDone, updateCommitment, type Commitment, type Step } from './db'
+import { close, db, defer, deleteCommitment, isDeferred, isInToday, isOpen, isWaiting, levelLabel, possibleBlockers, reopen, resume, setStepDone, updateCommitment, waitingFor, type Commitment, type Step } from './db'
 import { CategoryPicker, LevelPicker } from './Categories'
 import { AutoTextarea, EntryFields, Explanation, Label, PrimaryButton, Sheet, TextButton } from './ui'
 
 // Правка заголовка, подробностей, категории, уровня и срока сохраняется кнопкой «Готово»; панель, свёрнутая свайпом, её отбрасывает.
 // Шаги и действия применяются сразу. Перешедшее в другую категорию или уровень сразу ищет там место
 export function CommitmentSheet({ id, onRank, onClose }: { id: string; onRank: () => void; onClose: () => void }) {
-  const commitment = useLiveQuery(() => db.commitments.get(id), [id])
+  const all = useLiveQuery(() => db.commitments.toArray())
   const [draft, setDraft] = useState<Pick<Commitment, 'title' | 'details' | 'category' | 'level' | 'deadline'> | null>(null)
   const [deferring, setDeferring] = useState(false)
   const day = today()
 
-  if (!commitment) return null
-  const c = commitment
+  const c = all?.find((x) => x.id === id)
+  if (!all || !c) return null
   const open = isOpen(c)
 
   const done = async () => {
@@ -32,7 +32,9 @@ export function CommitmentSheet({ id, onRank, onClose }: { id: string; onRank: (
   const status = !open
     ? `Выполнено ${new Date(c.closedAt!).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}`
     : isDeferred(c, day)
-      ? c.deferral!.until
+      ? isWaiting(c)
+        ? `Ждёт «${all.find((b) => b.id === c.deferral!.blockerId)?.title}»`
+        : c.deferral!.until
         ? `Отложено до ${formatDay(c.deferral!.until, { day: 'numeric', month: 'long' })}`
         : 'Отложено'
       : isInToday(c, day)
@@ -79,6 +81,8 @@ export function CommitmentSheet({ id, onRank, onClose }: { id: string; onRank: (
           </p>
         )}
 
+        <Unlocks commitment={c} unlocks={waitingFor(all, c.id, day)} className="mt-4" />
+
         {open && (
           <div className="mt-6 flex flex-wrap gap-2">
             <Chip onClick={onRank}>Переставить</Chip>
@@ -103,7 +107,7 @@ export function CommitmentSheet({ id, onRank, onClose }: { id: string; onRank: (
         </div>
       </Sheet>
 
-      {deferring && <DeferSheet commitment={c} onClose={() => setDeferring(false)} />}
+      {deferring && <DeferSheet commitment={c} blockers={possibleBlockers(all, c.id)} onClose={() => setDeferring(false)} />}
     </>
   )
 }
@@ -173,10 +177,11 @@ export function DeadlineField({ value, onChange }: { value: string | null; onCha
   )
 }
 
-// Отложить бессрочно или до даты; в этот день обязательство вернётся в стопку
-function DeferSheet({ commitment: c, onClose }: { commitment: Commitment; onClose: () => void }) {
+// Отложить бессрочно, до даты или до закрытия другого обязательства; тогда обязательство вернётся в стопку
+function DeferSheet({ commitment: c, blockers, onClose }: { commitment: Commitment; blockers: Commitment[]; onClose: () => void }) {
   const [reason, setReason] = useState('')
   const [until, setUntil] = useState<string | null>(null)
+  const [blockerId, setBlockerId] = useState('')
 
   return (
     <Sheet onClose={onClose}>
@@ -189,7 +194,24 @@ function DeferSheet({ commitment: c, onClose }: { commitment: Commitment; onClos
         onChange={(e) => setReason(e.target.value)}
         className="mt-5 min-h-[2lh] w-full bg-transparent font-serif text-[17px] leading-relaxed outline-none"
       />
-      <label className="mt-4 flex items-center justify-between gap-3 text-sm text-muted">
+      {blockers.length > 0 && (
+        <label className="mt-4 flex items-center justify-between gap-3 text-sm text-muted">
+          Ждёт
+          <select
+            value={blockerId}
+            onChange={(e) => setBlockerId(e.target.value)}
+            className="max-w-[70%] truncate rounded-full border border-line bg-card px-3 py-1.5 text-ink"
+          >
+            <option value="">ничего</option>
+            {blockers.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className={`mt-4 flex items-center justify-between gap-3 text-sm text-muted ${blockerId ? 'hidden' : ''}`}>
         Вернуть
         <input
           type="date"
@@ -199,9 +221,11 @@ function DeferSheet({ commitment: c, onClose }: { commitment: Commitment; onClos
           className="rounded-full border border-line bg-card px-3 py-1.5 text-ink"
         />
       </label>
-      <p className="mt-2 text-right text-[13px] text-muted">{until ? '' : 'Без даты — бессрочно, вернёте сами'}</p>
+      <p className="mt-2 text-right text-[13px] text-muted">
+        {blockerId ? 'Вернётся, когда то обязательство закроете' : until ? '' : 'Без даты — бессрочно, вернёте сами'}
+      </p>
       <div className="mt-6">
-        <PrimaryButton onClick={() => void defer(c.id, { until, reason: reason.trim() }).then(onClose)}>Отложить</PrimaryButton>
+        <PrimaryButton onClick={() => void defer(c.id, blockerId ? { until: null, reason: reason.trim(), blockerId } : { until, reason: reason.trim() }).then(onClose)}>Отложить</PrimaryButton>
       </div>
     </Sheet>
   )

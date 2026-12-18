@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { formatDay } from './days'
-import { currentStep, isDeadlineNear, isDeferred, levelLabel, type Commitment } from './db'
+import { currentStep, isDeadlineNear, isDeferred, levelIndex, levelLabel, type Commitment } from './db'
 import type { useDeck } from './useDeck'
 import { DeckStep, Explanation, Label } from './ui'
 
@@ -18,7 +18,7 @@ export function DeckCounter({ deck }: { deck: ReturnType<typeof useDeck> }) {
 }
 
 // На месте разбитого обязательства — его первый несделанный шаг с указанием, ради чего он
-export function CommitmentCard({ commitment: c, day, onEdit }: { commitment: Commitment; day: string; onEdit: () => void }) {
+export function CommitmentCard({ commitment: c, unlocks, day, onEdit }: { commitment: Commitment; unlocks: Commitment[]; day: string; onEdit: () => void }) {
   const step = currentStep(c)
   const doneSteps = c.steps.filter((s) => s.done).length
 
@@ -52,6 +52,7 @@ export function CommitmentCard({ commitment: c, day, onEdit }: { commitment: Com
           {c.deferral && !isDeferred(c, day) && c.deferral.reason && (
             <p className="mt-5 text-sm text-muted">Было отложено: {c.deferral.reason}</p>
           )}
+          <Unlocks commitment={c} unlocks={unlocks} className="mt-5" />
         </div>
         <div className="flex items-center justify-between gap-4 text-sm text-muted">
           <p>{c.category}</p>
@@ -59,6 +60,17 @@ export function CommitmentCard({ commitment: c, day, onEdit }: { commitment: Com
         </div>
       </div>
     </div>
+  )
+}
+
+// Что ждёт это обязательство. Ждущее более высокого уровня выделено: пока блокирующее ниже, оно застрянет
+export function Unlocks({ commitment: c, unlocks, className = '' }: { commitment: Commitment; unlocks: Commitment[]; className?: string }) {
+  if (unlocks.length === 0) return null
+  const stuck = unlocks.some((u) => levelIndex(u.level) < levelIndex(c.level))
+  return (
+    <p className={`text-sm ${stuck ? 'text-ember' : 'text-muted'} ${className}`}>
+      Открывает: {unlocks.map((u) => `${u.title} (${levelLabel(u.level).toLowerCase()})`).join(', ')}
+    </p>
   )
 }
 

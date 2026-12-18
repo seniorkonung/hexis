@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { db, globalOrder, LEVELS, updateCommitment } from './db'
+import { Unlocks } from './Deck'
+import { today } from './days'
+import { db, globalOrder, LEVELS, updateCommitment, waitingFor } from './db'
 import { DeckStep, Label } from './ui'
 
 // Пересортировка: проход по всем открытым обязательствам, каждому — уровень одним касанием.
@@ -48,6 +50,7 @@ export function Resort({ onClose }: { onClose: () => void }) {
             >
               <Label>{current.category}</Label>
               <p className="flex flex-1 items-center py-6 font-serif text-[1.6rem] leading-[1.3] text-balance whitespace-pre-wrap">{current.title}</p>
+              <Unlocks commitment={current} unlocks={waitingFor(all, current.id, today())} />
             </div>
             <div className="mt-5 grid grid-cols-3 gap-2">
               {LEVELS.map(([level, label]) => (

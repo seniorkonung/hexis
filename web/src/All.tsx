@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { CategoryFilter } from './Categories'
 import { Deadline } from './Deck'
 import { formatDay, today } from './days'
-import { allCategories, db, globalOrder, isDeferred, isInToday, isOpen, LEVELS, type Commitment, type Level } from './db'
+import { allCategories, db, globalOrder, isDeferred, isInToday, isOpen, isWaiting, LEVELS, type Commitment, type Level } from './db'
 import { CellSorter } from './Ranker'
 import { Resort } from './Resort'
 import { Label, Segmented, TextButton } from './ui'
@@ -55,7 +55,7 @@ export function All({ onOpen }: { onOpen: (id: string) => void }) {
         closed.length === 0 ? (
           <p className="mx-auto mt-16 max-w-72 text-center text-muted">Выполненных пока нет.</p>
         ) : (
-          <Rows list={closed} numbers={null} day={day} onOpen={onOpen} />
+          <Rows list={closed} all={all} numbers={null} day={day} onOpen={onOpen} />
         )
       ) : open.length === 0 ? (
         <p className="mx-auto mt-16 max-w-72 text-center text-muted">Обязательств пока нет.</p>
@@ -74,7 +74,7 @@ export function All({ onOpen }: { onOpen: (id: string) => void }) {
                   </TextButton>
                 )}
               </div>
-              <Rows list={list} numbers={numbers} day={day} onOpen={onOpen} />
+              <Rows list={list} all={all} numbers={numbers} day={day} onOpen={onOpen} />
             </section>
           )
         })
@@ -86,7 +86,7 @@ export function All({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-function Rows({ list, numbers, day, onOpen }: { list: Commitment[]; numbers: Map<string, number> | null; day: string; onOpen: (id: string) => void }) {
+function Rows({ list, all, numbers, day, onOpen }: { list: Commitment[]; all: Commitment[]; numbers: Map<string, number> | null; day: string; onOpen: (id: string) => void }) {
   return (
     <ul className="mt-1 divide-y divide-line">
       {list.map((c) => (
@@ -95,7 +95,7 @@ function Rows({ list, numbers, day, onOpen }: { list: Commitment[]; numbers: Map
             {numbers && <span className="w-6 shrink-0 pt-0.5 text-right font-serif text-sm text-muted tabular-nums">{numbers.get(c.id)}</span>}
             <div className="min-w-0 flex-1">
               <p className={`line-clamp-3 font-serif text-[17px] leading-snug whitespace-pre-wrap ${isDeferred(c, day) ? 'text-muted' : ''}`}>{c.title}</p>
-              <Meta commitment={c} day={day} />
+              <Meta commitment={c} all={all} day={day} />
             </div>
           </button>
         </li>
@@ -104,14 +104,17 @@ function Rows({ list, numbers, day, onOpen }: { list: Commitment[]; numbers: Map
   )
 }
 
-function Meta({ commitment: c, day }: { commitment: Commitment; day: string }) {
+function Meta({ commitment: c, all, day }: { commitment: Commitment; all: Commitment[]; day: string }) {
   const doneSteps = c.steps.filter((s) => s.done).length
   const parts = [
     !isOpen(c) && `выполнено ${new Date(c.closedAt!).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}`,
     isOpen(c) && isInToday(c, day) && 'в сегодня',
     isOpen(c) &&
       isDeferred(c, day) &&
-      (c.deferral!.until ? `отложено до ${formatDay(c.deferral!.until, { day: 'numeric', month: 'short' })}` : 'отложено'),
+      (isWaiting(c)
+        ? `ждёт «${all.find((b) => b.id === c.deferral!.blockerId)?.title}»`
+        : c.deferral!.until
+          ? `отложено до ${formatDay(c.deferral!.until, { day: 'numeric', month: 'short' })}` : 'отложено'),
     c.steps.length > 0 && `шаги ${doneSteps}/${c.steps.length}`,
     c.category,
   ].filter(Boolean)

@@ -4,7 +4,7 @@ import { CommitmentCard, DeckCounter } from './Deck'
 import { useDeck } from './useDeck'
 import { today } from './days'
 import { CategoryFilter } from './Categories'
-import { allCategories, db, globalOrder, isAvailable, isInToday, pick } from './db'
+import { allCategories, db, globalOrder, waitingFor, isAvailable, isInToday, pick } from './db'
 import { EmptyState, Label, PrimaryButton } from './ui'
 
 // Выбор дня: всё, что можно сделать, по порядку важности; фильтр показывает одну категорию
@@ -41,7 +41,7 @@ export function Choose({ onEdit }: { onEdit: (id: string) => void }) {
 
       <div ref={deck.setDeck} className="flex flex-1 touch-pan-y flex-col">
         {current ? (
-          <CommitmentCard key={current.id} commitment={current} day={day} onEdit={() => onEdit(current.id)} />
+          <CommitmentCard key={current.id} commitment={current} unlocks={waitingFor(all, current.id, day)} day={day} onEdit={() => onEdit(current.id)} />
         ) : (
           <EmptyState
             title="Выбирать нечего"

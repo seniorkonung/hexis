@@ -4,7 +4,7 @@ import { Days } from './Days'
 import { CommitmentCard, DeckCounter } from './Deck'
 import { useDeck } from './useDeck'
 import { formatDay, today } from './days'
-import { close, currentStep, db, globalOrder, isInToday, markDoneToday, setStepDone } from './db'
+import { close, currentStep, db, globalOrder, isInToday, markDoneToday, setStepDone, waitingFor } from './db'
 import { pluralRu } from './plural'
 import { EmptyState, Label, PrimaryButton, SecondaryButton } from './ui'
 
@@ -39,7 +39,7 @@ export function Today({ onAdd, onChoose, onEdit }: { onAdd: () => void; onChoose
 
       <div ref={deck.setDeck} className="flex flex-1 touch-pan-y flex-col">
         {current ? (
-          <CommitmentCard key={current.id} commitment={current} day={day} onEdit={() => onEdit(current.id)} />
+          <CommitmentCard key={current.id} commitment={current} unlocks={waitingFor(all, current.id, day)} day={day} onEdit={() => onEdit(current.id)} />
         ) : all.length === 0 ? (
           <EmptyState title="Обязательств нет" text="Запишите всё, что должны сделать, и расставьте по важности." action={{ label: 'Новое обязательство', onClick: onAdd }} />
         ) : done > 0 ? (

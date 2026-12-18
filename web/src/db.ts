@@ -5,8 +5,9 @@ import { addDays, dayOf, today } from './days'
 export type Step = { id: string; title: string; done: boolean }
 
 // Отложенное не попадает в стопку; отложенное до даты возвращается в этот день.
-// Причина необязательна — например, чего пользователь ждёт
-export type Deferral = { until: string | null; reason: string }
+// Причина необязательна — например, чего пользователь ждёт.
+// Ждущее другое обязательство возвращается в день, когда то закрыли или удалили
+export type Deferral = { until: string | null; reason: string; blockerId?: string }
 
 // Уровень важности — грубое решение, общее для всех категорий
 export type Level = 'burning' | 'important' | 'later'
@@ -18,6 +19,7 @@ export const LEVELS: [Level, string][] = [
 ]
 
 export const levelLabel = (level: Level) => LEVELS.find(([l]) => l === level)![1]
+export const levelIndex = (level: Level) => LEVELS.findIndex(([l]) => l === level)
 
 // Категория обязательства, если пользователь её не выбрал
 export const OTHER = 'прочее'
@@ -123,6 +125,7 @@ db.version(3)
 export const byRank = (a: Commitment, b: Commitment) => a.rank - b.rank
 export const isOpen = (c: Commitment) => c.closedAt === null
 export const isDeferred = (c: Commitment, day: string) => c.deferral !== null && (c.deferral.until === null || c.deferral.until > day)
+export const isWaiting = (c: Commitment) => c.deferral?.until === null && c.deferral.blockerId !== undefined
 export const currentStep = (c: Commitment) => c.steps.find((s) => !s.done)
 export const isInToday = (c: Commitment, day: string) => isOpen(c) && c.pickedDay === day && c.doneDay !== day
 // Стопка выбора: всё, что можно сделать и ещё не взято сегодня
@@ -186,12 +189,48 @@ async function act(id: string, changes: (c: Commitment) => Partial<Commitment>, 
 // Взятое в «сегодня» больше не отложено
 export const pick = (id: string) => act(id, () => ({ pickedDay: today(), deferral: null }), () => ({ picked: true, deferred: false }))
 export const markDoneToday = (id: string) => act(id, () => ({ doneDay: today() }), () => ({ done: true }))
-export const close = (id: string) => act(id, () => ({ closedAt: Date.now(), doneDay: today() }), () => ({ closed: true }))
+export async function close(id: string) {
+  await act(id, () => ({ closedAt: Date.now(), doneDay: today() }), () => ({ closed: true }))
+  await release(id)
+}
 export const reopen = (id: string) => act(id, () => ({ closedAt: null, doneDay: null }), () => ({ closed: false, done: false }))
 // Отложенное уходит и из «сегодня»
 export const defer = (id: string, deferral: Deferral) => act(id, () => ({ deferral, pickedDay: null }), (r) => ({ deferred: r.picked }))
 export const resume = (id: string) => db.commitments.update(id, { deferral: null })
-export const deleteCommitment = (id: string) => db.commitments.delete(id)
+export async function deleteCommitment(id: string) {
+  await release(id)
+  await db.commitments.delete(id)
+}
+
+// Ждавшие обязательство возвращаются в стопку сегодня
+async function release(id: string) {
+  await db.transaction('rw', db.commitments, async () => {
+    const blocker = (await db.commitments.get(id))!
+    await db.commitments
+      .filter((c) => c.deferral?.blockerId === id && c.deferral.until === null)
+      .modify((c) => {
+        c.deferral!.until = today()
+        c.deferral!.reason ||= `ждало «${blocker.title}»`
+      })
+  })
+}
+
+// Что ждёт обязательство и ещё не дождалось
+export const waitingFor = (all: Commitment[], id: string, day: string) =>
+  all.filter((c) => isOpen(c) && c.deferral?.blockerId === id && isDeferred(c, day))
+
+// Обязательства, которых можно ждать: открытые и не ждущие, прямо или по цепочке, это же обязательство.
+// Так ожидания не замыкаются в круг
+export function possibleBlockers(all: Commitment[], id: string) {
+  const byId = new Map(all.map((c) => [c.id, c]))
+  // Ожидание, которое ещё длится; дождавшиеся связи цепочку не продолжают
+  const blockerOf = (c: Commitment | undefined) => (c?.deferral?.until === null ? c.deferral.blockerId : undefined)
+  const waitsOn = (c: Commitment) => {
+    for (let b = blockerOf(c); b; b = blockerOf(byId.get(b))) if (b === id) return true
+    return false
+  }
+  return globalOrder(all).filter((c) => c.id !== id && !waitsOn(c))
+}
 
 export const setStepDone = (id: string, stepId: string, done: boolean) =>
   act(
