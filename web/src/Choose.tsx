@@ -3,22 +3,20 @@ import { useState } from 'react'
 import { CommitmentCard, DeckCounter } from './Deck'
 import { useDeck } from './useDeck'
 import { today } from './days'
-import { allTags, byRank, db, isAvailable, isInToday, pick } from './db'
-import { TagChip, TagStrip } from './Tags'
+import { CategoryFilter } from './Categories'
+import { allCategories, db, globalOrder, isAvailable, isInToday, pick } from './db'
 import { EmptyState, Label, PrimaryButton } from './ui'
 
-// Выбор дня: всё, что можно сделать, по порядку важности; тег показывает одну область жизни
+// Выбор дня: всё, что можно сделать, по порядку важности; фильтр показывает одну категорию
 export function Choose({ onEdit }: { onEdit: (id: string) => void }) {
   const all = useLiveQuery(() => db.commitments.toArray())
-  const [tag, setTag] = useState<string | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
   const day = today()
 
-  const tags = allTags(all ?? [])
-  // Тег мог исчезнуть вместе с последним открытым обязательством, которое его носило
-  const selected = tag !== null && tags.includes(tag) ? tag : null
-  const deck = useDeck(
-    (all ?? []).filter((c) => isAvailable(c, day) && (selected === null || c.tags.includes(selected))).sort(byRank),
-  )
+  const categories = allCategories(all ?? [])
+  // Категория могла исчезнуть вместе с последним открытым обязательством в ней
+  const selected = category !== null && categories.includes(category) ? category : null
+  const deck = useDeck(globalOrder(all ?? []).filter((c) => isAvailable(c, day) && (selected === null || c.category === selected)))
 
   if (!all) return null
 
@@ -35,18 +33,9 @@ export function Choose({ onEdit }: { onEdit: (id: string) => void }) {
         <DeckCounter deck={deck} />
       </header>
 
-      {tags.length > 0 && (
+      {categories.length > 1 && (
         <div className="mb-5">
-          <TagStrip>
-            <TagChip on={selected === null} onClick={() => setTag(null)}>
-              Все
-            </TagChip>
-            {tags.map((t) => (
-              <TagChip key={t} on={selected === t} onClick={() => setTag(selected === t ? null : t)}>
-                {t}
-              </TagChip>
-            ))}
-          </TagStrip>
+          <CategoryFilter categories={categories} value={selected} onChange={setCategory} />
         </div>
       )}
 
@@ -56,7 +45,7 @@ export function Choose({ onEdit }: { onEdit: (id: string) => void }) {
         ) : (
           <EmptyState
             title="Выбирать нечего"
-            text={selected === null ? 'Всё, что можно сделать, уже в сегодня или отложено.' : `С тегом «${selected}» выбирать нечего.`}
+            text={selected === null ? 'Всё, что можно сделать, уже в сегодня или отложено.' : `В категории «${selected}» выбирать нечего.`}
           />
         )}
       </div>

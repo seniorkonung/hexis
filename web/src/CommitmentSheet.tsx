@@ -2,15 +2,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type ReactNode } from 'react'
 import { Deadline } from './Deck'
 import { addDays, formatDay, today } from './days'
-import { close, db, defer, deleteCommitment, isDeferred, isInToday, isOpen, reopen, resume, setStepDone, updateCommitment, type Commitment, type Step } from './db'
-import { TagPicker } from './Tags'
+import { close, db, defer, deleteCommitment, isDeferred, isInToday, isOpen, levelLabel, reopen, resume, setStepDone, updateCommitment, type Commitment, type Step } from './db'
+import { CategoryPicker, LevelPicker } from './Categories'
 import { AutoTextarea, EntryFields, Explanation, Label, PrimaryButton, Sheet, TextButton } from './ui'
 
-// Правка заголовка, подробностей, тегов и срока сохраняется кнопкой «Готово»; панель, свёрнутая свайпом, её отбрасывает.
-// Шаги и действия применяются сразу
+// Правка заголовка, подробностей, категории, уровня и срока сохраняется кнопкой «Готово»; панель, свёрнутая свайпом, её отбрасывает.
+// Шаги и действия применяются сразу. Перешедшее в другую категорию или уровень сразу ищет там место
 export function CommitmentSheet({ id, onRank, onClose }: { id: string; onRank: () => void; onClose: () => void }) {
   const commitment = useLiveQuery(() => db.commitments.get(id), [id])
-  const [draft, setDraft] = useState<Pick<Commitment, 'title' | 'details' | 'tags' | 'deadline'> | null>(null)
+  const [draft, setDraft] = useState<Pick<Commitment, 'title' | 'details' | 'category' | 'level' | 'deadline'> | null>(null)
   const [deferring, setDeferring] = useState(false)
   const day = today()
 
@@ -20,6 +20,7 @@ export function CommitmentSheet({ id, onRank, onClose }: { id: string; onRank: (
 
   const done = async () => {
     if (draft && draft.title.trim()) await updateCommitment(c.id, { ...draft, title: draft.title.trim(), details: draft.details.trim() })
+    if (draft && (draft.category !== c.category || draft.level !== c.level)) onRank()
     onClose()
   }
   const remove = async () => {
@@ -52,20 +53,23 @@ export function CommitmentSheet({ id, onRank, onClose }: { id: string; onRank: (
           <div className="mt-3">
             <EntryFields title={draft.title} explanation={draft.details} titlePlaceholder="Что вы должны сделать?" onChange={(v) => setDraft({ ...draft, title: v.title, details: v.explanation })} />
             <div className="mt-3">
-              <TagPicker value={draft.tags} onChange={(tags) => setDraft({ ...draft, tags })} />
+              <CategoryPicker value={draft.category} onChange={(category) => setDraft({ ...draft, category })} />
+            </div>
+            <div className="mt-4">
+              <LevelPicker value={draft.level} onChange={(level) => setDraft({ ...draft, level })} />
             </div>
             <DeadlineField value={draft.deadline} onChange={(deadline) => setDraft({ ...draft, deadline })} />
           </div>
         ) : (
-          <div onClick={() => setDraft({ title: c.title, details: c.details, tags: c.tags, deadline: c.deadline })} className="mt-3">
+          <div onClick={() => setDraft({ title: c.title, details: c.details, category: c.category, level: c.level, deadline: c.deadline })} className="mt-3">
             <p className="font-serif text-2xl leading-[1.3] whitespace-pre-wrap">{c.title}</p>
             {c.details && <Explanation text={c.details} className="mt-4" />}
-            {(c.tags.length > 0 || c.deadline) && (
-              <p className="mt-4 flex justify-between gap-4 text-sm text-muted">
-                <span>{c.tags.join(' · ')}</span>
-                <Deadline commitment={c} day={day} />
-              </p>
-            )}
+            <p className="mt-4 flex justify-between gap-4 text-sm text-muted">
+              <span>
+                {c.category} · {levelLabel(c.level).toLowerCase()}
+              </span>
+              <Deadline commitment={c} day={day} />
+            </p>
           </div>
         )}
 

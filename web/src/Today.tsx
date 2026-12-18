@@ -4,7 +4,7 @@ import { Days } from './Days'
 import { CommitmentCard, DeckCounter } from './Deck'
 import { useDeck } from './useDeck'
 import { formatDay, today } from './days'
-import { byRank, close, currentStep, db, isInToday, markDoneToday, setStepDone } from './db'
+import { close, currentStep, db, globalOrder, isInToday, markDoneToday, setStepDone } from './db'
 import { pluralRu } from './plural'
 import { EmptyState, Label, PrimaryButton, SecondaryButton } from './ui'
 
@@ -13,7 +13,7 @@ export function Today({ onAdd, onChoose, onEdit }: { onAdd: () => void; onChoose
   const all = useLiveQuery(() => db.commitments.toArray())
   const [showDays, setShowDays] = useState(false)
   const day = today()
-  const deck = useDeck((all ?? []).filter((c) => isInToday(c, day)).sort(byRank))
+  const deck = useDeck(globalOrder(all ?? []).filter((c) => isInToday(c, day)))
 
   if (!all) return null
 

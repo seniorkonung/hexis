@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { formatDay } from './days'
-import { currentStep, isDeadlineNear, isDeferred, type Commitment } from './db'
+import { currentStep, isDeadlineNear, isDeferred, levelLabel, type Commitment } from './db'
 import type { useDeck } from './useDeck'
 import { DeckStep, Explanation, Label } from './ui'
 
@@ -31,7 +31,10 @@ export function CommitmentCard({ commitment: c, day, onEdit }: { commitment: Com
     <div className="flex flex-1 animate-rise flex-col">
       <div className="flex flex-1 flex-col rounded-[28px] border border-line bg-card p-7 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.12)]">
         <div className="flex items-center justify-between">
-          <Label>{step ? `Шаг ${doneSteps + 1} из ${c.steps.length}` : 'Обязательство'}</Label>
+          <Label>
+            <span className={c.level === 'burning' ? 'text-ember' : ''}>{levelLabel(c.level)}</span>
+            {step && ` · шаг ${doneSteps + 1} из ${c.steps.length}`}
+          </Label>
           <button type="button" aria-label="Открыть" onClick={onEdit} className="-m-2 p-2 text-muted transition active:opacity-60">
             <PencilIcon />
           </button>
@@ -50,12 +53,10 @@ export function CommitmentCard({ commitment: c, day, onEdit }: { commitment: Com
             <p className="mt-5 text-sm text-muted">Было отложено: {c.deferral.reason}</p>
           )}
         </div>
-        {(c.tags.length > 0 || c.deadline) && (
-          <div className="flex items-center justify-between gap-4 text-sm text-muted">
-            <p>{c.tags.join(' · ')}</p>
-            <Deadline commitment={c} day={day} />
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-4 text-sm text-muted">
+          <p>{c.category}</p>
+          <Deadline commitment={c} day={day} />
+        </div>
       </div>
     </div>
   )

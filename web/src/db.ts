@@ -8,14 +8,29 @@ export type Step = { id: string; title: string; done: boolean }
 // Причина необязательна — например, чего пользователь ждёт
 export type Deferral = { until: string | null; reason: string }
 
+// Уровень важности — грубое решение, общее для всех категорий
+export type Level = 'burning' | 'important' | 'later'
+
+export const LEVELS: [Level, string][] = [
+  ['burning', 'Горит'],
+  ['important', 'Важно'],
+  ['later', 'Потом'],
+]
+
+export const levelLabel = (level: Level) => LEVELS.find(([l]) => l === level)![1]
+
+// Категория обязательства, если пользователь её не выбрал
+export const OTHER = 'прочее'
+
 export type Commitment = {
   id: string
   title: string
   // Подробности к заголовку; пустые — подробностей нет
   details: string
-  // Области жизни; фильтруют стопку, порядок не делят
-  tags: string[]
-  // Место в общем порядке важности: меньше — важнее
+  // Область жизни
+  category: string
+  level: Level
+  // Место среди обязательств той же категории и уровня: меньше — важнее
   rank: number
   steps: Step[]
   // Срок виден на карточке, но порядок не меняет
@@ -48,7 +63,7 @@ export type DayRecord = {
   at: number
 }
 
-export type CommitmentFields = Pick<Commitment, 'title' | 'details' | 'tags' | 'deadline'>
+export type CommitmentFields = Pick<Commitment, 'title' | 'details' | 'category' | 'level' | 'deadline'>
 
 // Кодекс жил в базе «hexis»; обязательства — в отдельной, старая остаётся на устройстве нетронутой
 export const db = new Dexie('hexis-commitments') as Dexie & {
@@ -90,6 +105,21 @@ db.version(2)
     await tx.table('days').bulkPut([...records.values()])
   })
 
+// Теги заменены одной категорией, порядок — уровнем и местом внутри категории и уровня.
+// Все получают уровень «важно», поэтому прежний порядок внутри категории сохраняется
+db.version(3)
+  .stores({})
+  .upgrade((tx) =>
+    tx
+      .table('commitments')
+      .toCollection()
+      .modify((c) => {
+        c.category = c.tags[0] ?? OTHER
+        c.level = 'important'
+        delete c.tags
+      }),
+  )
+
 export const byRank = (a: Commitment, b: Commitment) => a.rank - b.rank
 export const isOpen = (c: Commitment) => c.closedAt === null
 export const isDeferred = (c: Commitment, day: string) => c.deferral !== null && (c.deferral.until === null || c.deferral.until > day)
@@ -103,12 +133,11 @@ export const isDeadlineNear = (c: Commitment, day: string) => c.deadline !== nul
 export async function addCommitment(fields: CommitmentFields) {
   const id = crypto.randomUUID()
   await db.transaction('rw', db.commitments, async () => {
-    const ranks = (await db.commitments.toArray()).map((c) => c.rank)
-    // Пока пользователь не сравнил, новое стоит в самом конце
+    // Пока пользователь не сравнил, новое стоит в конце своей клетки
     await db.commitments.add({
       id,
       ...fields,
-      rank: Math.max(-1, ...ranks) + 1,
+      rank: await endOfCell(fields),
       steps: [],
       deferral: null,
       pickedDay: null,
@@ -120,20 +149,27 @@ export async function addCommitment(fields: CommitmentFields) {
   return id
 }
 
-export async function updateCommitment(id: string, changes: Partial<CommitmentFields & Pick<Commitment, 'steps'>>) {
-  await db.commitments.update(id, changes)
+// Клетка — обязательства одной категории и одного уровня; попарно сравниваются только они
+export const inCell = (c: Commitment, cell: Pick<Commitment, 'category' | 'level'>) => c.category === cell.category && c.level === cell.level
+
+async function endOfCell(cell: Pick<Commitment, 'category' | 'level'>) {
+  const ranks = (await db.commitments.toArray()).filter((c) => inCell(c, cell)).map((c) => c.rank)
+  return Math.max(-1, ...ranks) + 1
 }
 
-// Ставит обязательство перед другим (null — в конец) и перенумеровывает открытые подряд
-export async function place(id: string, beforeId: string | null) {
+// Перешедшее в другую клетку встаёт в её конец
+export async function updateCommitment(id: string, changes: Partial<CommitmentFields & Pick<Commitment, 'steps'>>) {
   await db.transaction('rw', db.commitments, async () => {
-    const order = (await db.commitments.toArray())
-      .filter((c) => isOpen(c) && c.id !== id)
-      .sort(byRank)
-      .map((c) => c.id)
-    order.splice(beforeId === null ? order.length : order.indexOf(beforeId), 0, id)
-    await db.commitments.bulkUpdate(order.map((key, rank) => ({ key, changes: { rank } })))
+    const c = (await db.commitments.get(id))!
+    const cell = { category: changes.category ?? c.category, level: changes.level ?? c.level }
+    const moved = !inCell(c, cell)
+    await db.commitments.update(id, moved ? { ...changes, rank: await endOfCell(cell) } : changes)
   })
+}
+
+// Записывает порядок клетки целиком
+export async function setCellOrder(ids: string[]) {
+  await db.commitments.bulkUpdate(ids.map((key, rank) => ({ key, changes: { rank } })))
 }
 
 // Меняет обязательство и дописывает в журнал сегодняшнего дня, что с ним произошло
@@ -170,6 +206,18 @@ export const setStepDone = (id: string, stepId: string, done: boolean) =>
 // Строки дня, в которых что-то было: взятое в «сегодня» или сделанное
 export const hasRecord = (r: DayRecord) => r.picked || r.done || r.closed || r.steps.length > 0
 
-// Теги существуют, пока хотя бы одно открытое обязательство их носит
-export const allTags = (commitments: Commitment[]) =>
-  [...new Set(commitments.filter(isOpen).flatMap((c) => c.tags))].sort((a, b) => a.localeCompare(b, 'ru'))
+// Категории существуют, пока в них есть хотя бы одно открытое обязательство
+export const allCategories = (commitments: Commitment[]) =>
+  [...new Set(commitments.filter(isOpen).map((c) => c.category))].sort((a, b) => a.localeCompare(b, 'ru'))
+
+// Общий порядок: уровни по очереди, внутри уровня категории чередуются — первое из каждой, затем вторые.
+// Между категориями ничего не сравнивается
+export function globalOrder(commitments: Commitment[]) {
+  const open = commitments.filter(isOpen)
+  return LEVELS.flatMap(([level]) => {
+    const cells = allCategories(open).map((category) => open.filter((c) => inCell(c, { category, level })).sort(byRank))
+    const order: Commitment[] = []
+    for (let i = 0; cells.some((cell) => i < cell.length); i++) for (const cell of cells) if (cell[i]) order.push(cell[i])
+    return order
+  })
+}
