@@ -188,6 +188,8 @@ async function act(id: string, changes: (c: Commitment) => Partial<Commitment>, 
 
 // Взятое в «сегодня» больше не отложено
 export const pick = (id: string) => act(id, () => ({ pickedDay: today(), deferral: null }), () => ({ picked: true, deferred: false }))
+// Взятое по ошибке или передуманное не оставляет следа в дне
+export const unpick = (id: string) => act(id, () => ({ pickedDay: null }), () => ({ picked: false, deferred: false }))
 export const markDoneToday = (id: string) => act(id, () => ({ doneDay: today() }), () => ({ done: true }))
 export async function close(id: string) {
   await act(id, () => ({ closedAt: Date.now(), doneDay: today() }), () => ({ closed: true }))

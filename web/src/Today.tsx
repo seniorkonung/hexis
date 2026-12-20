@@ -4,9 +4,9 @@ import { Days } from './Days'
 import { CommitmentCard, DeckCounter } from './Deck'
 import { useDeck } from './useDeck'
 import { formatDay, today } from './days'
-import { close, currentStep, db, globalOrder, isInToday, markDoneToday, setStepDone, waitingFor } from './db'
+import { close, currentStep, db, globalOrder, isInToday, markDoneToday, setStepDone, unpick, waitingFor } from './db'
 import { pluralRu } from './plural'
-import { EmptyState, Label, PrimaryButton, SecondaryButton } from './ui'
+import { EmptyState, Label, PrimaryButton, SecondaryButton, TextButton } from './ui'
 
 // Выбранное на день, в порядке важности
 export function Today({ onAdd, onChoose, onEdit }: { onAdd: () => void; onChoose: () => void; onEdit: (id: string) => void }) {
@@ -59,6 +59,9 @@ export function Today({ onAdd, onChoose, onEdit }: { onAdd: () => void; onChoose
           <PrimaryButton onClick={() => void (step ? setStepDone(current.id, step.id, true) : close(current.id))}>
             {step ? 'Шаг сделан' : 'Закрыть'}
           </PrimaryButton>
+          <TextButton className="col-span-2 -mb-2" onClick={() => void unpick(current.id)}>
+            Убрать из сегодня
+          </TextButton>
         </div>
       )}
 
